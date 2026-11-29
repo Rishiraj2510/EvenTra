@@ -70,8 +70,7 @@ public class CertificateService {
                 .filter(v -> eventId.equals(v.getEventId()))
                 .orElseThrow(() -> new EventNotFoundException("Volunteer not found"));
 
-        boolean hasAssignmentInPlan = assignmentRepository.findByPlanIdAndVolunteerIdWithTask(plan.getId(), volunteer.getId())
-                .stream().findAny().isPresent();
+        boolean hasAssignmentInPlan = assignmentRepository.existsByPlanIdAndVolunteerId(plan.getId(), volunteer.getId());
 
         if (!hasAssignmentInPlan) {
             throw new EventNotFoundException("Volunteer not found");
@@ -110,7 +109,7 @@ public class CertificateService {
         try {
             storageService.storeFile(storageKey, bytes);
         } catch (IOException e) {
-            throw new RuntimeException("Failed to store certificate file", e);
+            throw new IllegalStateException("Could not store file");
         }
 
         // Register transaction cleanup in case of rollback
@@ -135,13 +134,7 @@ public class CertificateService {
             certificate = new Certificate(event, volunteer, storageKey, contentType, bytes.length);
         }
 
-        try {
-            certificate = certificateRepository.saveAndFlush(certificate);
-        } catch (Exception e) {
-            // Delete new file immediately if flush fails
-            storageService.deleteFile(storageKey);
-            throw e;
-        }
+        certificate = certificateRepository.saveAndFlush(certificate);
 
         // If old file existed, delete old file only after transaction commits
         if (oldStorageKey != null) {

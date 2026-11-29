@@ -28,6 +28,8 @@ public interface AssignmentRepository extends JpaRepository<Assignment, UUID> {
 
     boolean existsByVolunteerId(UUID volunteerId);
 
+    boolean existsByPlanIdAndVolunteerId(UUID planId, UUID volunteerId);
+
     boolean existsByTaskId(UUID taskId);
 
     @org.springframework.data.jpa.repository.Modifying(flushAutomatically = true, clearAutomatically = true)
