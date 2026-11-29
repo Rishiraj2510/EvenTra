@@ -1,5 +1,6 @@
 package com.eventra.common;
 
+import com.eventra.agent.llm.LlmUnavailableException;
 import com.eventra.event.EventConflictException;
 import com.eventra.event.EventNotFoundException;
 import com.eventra.settings.SettingsNotFoundException;
@@ -155,6 +156,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(AuthenticationException.class)
     public void handleAuthentication(AuthenticationException ex) {
         throw ex;
+    }
+
+    @ExceptionHandler(LlmUnavailableException.class)
+    public ResponseEntity<Map<String, String>> handleLlmUnavailable(LlmUnavailableException ex) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(Map.of("error", "Assistant unavailable"));
     }
 
     @ExceptionHandler(Exception.class)
