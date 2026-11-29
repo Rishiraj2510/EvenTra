@@ -41,4 +41,9 @@ public class FakeLlmClient implements LlmClient {
     public synchronized List<RecordedCall> getRecordedCalls() {
         return List.copyOf(recordedCalls);
     }
+
+    public synchronized void clear() {
+        scriptedResponses.clear();
+        recordedCalls.clear();
+    }
 }
