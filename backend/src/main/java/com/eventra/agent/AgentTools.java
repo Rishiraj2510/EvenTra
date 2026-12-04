@@ -45,7 +45,18 @@ public final class AgentTools {
                 explainParams
         );
 
-        return List.of(findTool, explainTool);
+        // generate_plan
+        Map<String, Object> generateParams = new LinkedHashMap<>();
+        generateParams.put("type", "object");
+        generateParams.put("properties", Map.of());
+
+        LlmTool generatePlanTool = new LlmTool(
+                "generate_plan",
+                "Propose generating or regenerating a volunteer assignment plan for this event. Requires organiser approval before running.",
+                generateParams
+        );
+
+        return List.of(findTool, explainTool, generatePlanTool);
     }
 
     public static String execute(String toolName, Map<String, Object> args, PlanResponse plan) {

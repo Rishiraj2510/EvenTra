@@ -222,6 +222,8 @@ public class AgentChatEndpointTests {
     @AfterEach
     void tearDown() {
         for (UUID eventId : createdEventIds) {
+            jdbcTemplate.update("DELETE FROM agent_audit WHERE event_id = ?", eventId);
+            jdbcTemplate.update("DELETE FROM agent_approvals WHERE event_id = ?", eventId);
             jdbcTemplate.update("DELETE FROM certificates WHERE event_id = ?", eventId);
             jdbcTemplate.update("DELETE FROM feedback WHERE assignment_id IN (SELECT id FROM assignments WHERE plan_id IN (SELECT id FROM plans WHERE event_id = ?))", eventId);
             jdbcTemplate.update("DELETE FROM assignments WHERE plan_id IN (SELECT id FROM plans WHERE event_id = ?)", eventId);
@@ -300,12 +302,14 @@ public class AgentChatEndpointTests {
         assertEquals("system", firstCall.messages().get(0).role());
         assertEquals(AgentService.SYSTEM_PROMPT, firstCall.messages().get(0).content());
 
-        assertEquals(2, firstCall.tools().size());
+        assertEquals(3, firstCall.tools().size());
         assertEquals("find_assignment", firstCall.tools().get(0).name());
         assertEquals("explain_assignment", firstCall.tools().get(1).name());
+        assertEquals("generate_plan", firstCall.tools().get(2).name());
         assertTrue(firstCall.tools().get(0).parameters().containsKey("properties"));
         assertFalse(((Map<?, ?>) firstCall.tools().get(0).parameters().get("properties")).containsKey("eventId"));
         assertFalse(((Map<?, ?>) firstCall.tools().get(1).parameters().get("properties")).containsKey("eventId"));
+        assertFalse(((Map<?, ?>) firstCall.tools().get(2).parameters().get("properties")).containsKey("eventId"));
     }
 
     // c. loopStopsAtFiveLlmCalls
