@@ -7,6 +7,10 @@ import com.eventra.event.EventConflictException;
 import com.eventra.event.EventNotFoundException;
 import com.eventra.event.EventRepository;
 import com.eventra.plan.PlanService;
+import com.eventra.volunteer.Volunteer;
+import com.eventra.volunteer.VolunteerNotFoundException;
+import com.eventra.volunteer.VolunteerRepository;
+import com.eventra.volunteer.VolunteerService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -23,6 +27,7 @@ class ApprovalTxService {
     private static final Logger log = LoggerFactory.getLogger(ApprovalTxService.class);
 
     static final String ACTION_GENERATE_PLAN = "generate_plan";
+    static final String ACTION_REMOVE_VOLUNTEER = "remove_volunteer";
     static final String STATUS_PENDING = "pending";
     static final String STATUS_APPROVED = "approved";
     static final String STATUS_REJECTED = "rejected";
@@ -41,17 +46,23 @@ class ApprovalTxService {
     private final AgentApprovalRepository approvalRepository;
     private final AgentAuditRepository auditRepository;
     private final PlanService planService;
+    private final VolunteerRepository volunteerRepository;
+    private final VolunteerService volunteerService;
 
     ApprovalTxService(
             EventRepository eventRepository,
             AgentApprovalRepository approvalRepository,
             AgentAuditRepository auditRepository,
-            PlanService planService
+            PlanService planService,
+            VolunteerRepository volunteerRepository,
+            VolunteerService volunteerService
     ) {
         this.eventRepository = eventRepository;
         this.approvalRepository = approvalRepository;
         this.auditRepository = auditRepository;
         this.planService = planService;
+        this.volunteerRepository = volunteerRepository;
+        this.volunteerService = volunteerService;
     }
 
     static synchronized Instant nextTimestamp() {
@@ -91,6 +102,40 @@ class ApprovalTxService {
         ));
 
         log.info("Proposed approval: approvalId={} eventId={} actorId={}", approval.getId(), eventId, userId);
+        return true;
+    }
+
+    @Transactional
+    public boolean proposeRemoval(UUID eventId, UUID userId, UUID targetVolunteerId) {
+        eventRepository.findWithLockById(eventId)
+                .orElseThrow(() -> new EventNotFoundException("Event not found"));
+
+        if (approvalRepository.existsByEventIdAndActionAndStatusAndTargetVolunteerId(
+                eventId, ACTION_REMOVE_VOLUNTEER, STATUS_PENDING, targetVolunteerId)) {
+            log.info("Pending removal approval already exists: eventId={} targetVolunteerId={}", eventId, targetVolunteerId);
+            return false;
+        }
+
+        AgentApproval approval = new AgentApproval(
+                eventId,
+                userId,
+                ACTION_REMOVE_VOLUNTEER,
+                STATUS_PENDING,
+                nextTimestamp(),
+                targetVolunteerId
+        );
+        approval = approvalRepository.saveAndFlush(approval);
+
+        auditRepository.save(new AgentAudit(
+                approval.getId(),
+                eventId,
+                userId,
+                AUDIT_PROPOSED,
+                nextTimestamp()
+        ));
+
+        log.info("Proposed removal approval: approvalId={} eventId={} actorId={} targetVolunteerId={}",
+                approval.getId(), eventId, userId, targetVolunteerId);
         return true;
     }
 
@@ -136,7 +181,19 @@ class ApprovalTxService {
         ));
 
         try {
-            planService.generate(approval.getEventId());
+            if (ACTION_GENERATE_PLAN.equals(approval.getAction())) {
+                planService.generate(approval.getEventId());
+            } else if (ACTION_REMOVE_VOLUNTEER.equals(approval.getAction())) {
+                UUID targetId = approval.getTargetVolunteerId();
+                if (targetId == null) {
+                    throw new VolunteerNotFoundException("Volunteer not found");
+                }
+                Volunteer target = volunteerRepository.findById(targetId).orElse(null);
+                if (target != null && !approval.getEventId().equals(target.getEventId())) {
+                    throw new VolunteerNotFoundException("Volunteer not found");
+                }
+                volunteerService.delete(targetId);
+            }
         } catch (RuntimeException ex) {
             throw new GenerateFailedException(ex);
         }

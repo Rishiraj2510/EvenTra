@@ -17,5 +17,7 @@ public interface AgentApprovalRepository extends JpaRepository<AgentApproval, UU
 
     boolean existsByEventIdAndActionAndStatus(UUID eventId, String action, String status);
 
+    boolean existsByEventIdAndActionAndStatusAndTargetVolunteerId(UUID eventId, String action, String status, UUID targetVolunteerId);
+
     List<AgentApproval> findTop50ByEventIdOrderByCreatedAtDescIdDesc(UUID eventId);
 }

@@ -42,15 +42,23 @@ public class AgentApproval {
     @Column(name = "executed_at")
     private Instant executedAt;
 
+    @Column(name = "target_volunteer_id")
+    private UUID targetVolunteerId;
+
     public AgentApproval() {
     }
 
     public AgentApproval(UUID eventId, UUID requestedBy, String action, String status, Instant createdAt) {
+        this(eventId, requestedBy, action, status, createdAt, null);
+    }
+
+    public AgentApproval(UUID eventId, UUID requestedBy, String action, String status, Instant createdAt, UUID targetVolunteerId) {
         this.eventId = eventId;
         this.requestedBy = requestedBy;
         this.action = action;
         this.status = status;
         this.createdAt = createdAt;
+        this.targetVolunteerId = targetVolunteerId;
     }
 
     public UUID getId() {
@@ -103,5 +111,13 @@ public class AgentApproval {
 
     public void setExecutedAt(Instant executedAt) {
         this.executedAt = executedAt;
+    }
+
+    public UUID getTargetVolunteerId() {
+        return targetVolunteerId;
+    }
+
+    public void setTargetVolunteerId(UUID targetVolunteerId) {
+        this.targetVolunteerId = targetVolunteerId;
     }
 }

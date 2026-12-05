@@ -56,7 +56,36 @@ public final class AgentTools {
                 generateParams
         );
 
-        return List.of(findTool, explainTool, generatePlanTool);
+        // find_volunteer
+        Map<String, Object> findVolProps = new LinkedHashMap<>();
+        findVolProps.put("volunteerName", Map.of("type", "string", "description", "Substring to search volunteer name"));
+
+        Map<String, Object> findVolParams = new LinkedHashMap<>();
+        findVolParams.put("type", "object");
+        findVolParams.put("properties", findVolProps);
+
+        LlmTool findVolunteerTool = new LlmTool(
+                "find_volunteer",
+                "Find volunteer numbers matching volunteer name in this event",
+                findVolParams
+        );
+
+        // remove_volunteer
+        Map<String, Object> removeVolProps = new LinkedHashMap<>();
+        removeVolProps.put("volunteerNumber", Map.of("type", "integer", "description", "1-based volunteer number"));
+
+        Map<String, Object> removeVolParams = new LinkedHashMap<>();
+        removeVolParams.put("type", "object");
+        removeVolParams.put("properties", removeVolProps);
+        removeVolParams.put("required", List.of("volunteerNumber"));
+
+        LlmTool removeVolunteerTool = new LlmTool(
+                "remove_volunteer",
+                "Propose removing a volunteer by their 1-based volunteer number. Requires organiser approval before running.",
+                removeVolParams
+        );
+
+        return List.of(findTool, explainTool, generatePlanTool, findVolunteerTool, removeVolunteerTool);
     }
 
     public static String execute(String toolName, Map<String, Object> args, PlanResponse plan) {
