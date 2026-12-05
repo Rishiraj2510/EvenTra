@@ -14,7 +14,8 @@ public record ApprovalResponse(
         UUID decidedBy,
         Instant createdAt,
         Instant decidedAt,
-        Instant executedAt
+        Instant executedAt,
+        UUID targetVolunteerId
 ) {
     public static ApprovalResponse from(AgentApproval approval) {
         return new ApprovalResponse(
@@ -26,7 +27,8 @@ public record ApprovalResponse(
                 approval.getDecidedBy(),
                 approval.getCreatedAt(),
                 approval.getDecidedAt(),
-                approval.getExecutedAt()
+                approval.getExecutedAt(),
+                approval.getTargetVolunteerId()
         );
     }
 }

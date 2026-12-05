@@ -40,6 +40,16 @@ public class ApprovalService {
         }
     }
 
+    public boolean proposeRemoval(UUID eventId, UUID userId, UUID targetVolunteerId) {
+        try {
+            return approvalTxService.proposeRemoval(eventId, userId, targetVolunteerId);
+        } catch (DataIntegrityViolationException ex) {
+            log.info("Pending removal approval index prevented duplicate: eventId={} targetVolunteerId={}",
+                    eventId, targetVolunteerId);
+            return false;
+        }
+    }
+
     public ApprovalResponse decide(UUID approvalId, UUID userId, boolean approve) {
         try {
             return approvalTxService.executeDecision(approvalId, userId, approve);

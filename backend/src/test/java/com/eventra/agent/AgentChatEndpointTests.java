@@ -302,14 +302,18 @@ public class AgentChatEndpointTests {
         assertEquals("system", firstCall.messages().get(0).role());
         assertEquals(AgentService.SYSTEM_PROMPT, firstCall.messages().get(0).content());
 
-        assertEquals(3, firstCall.tools().size());
+        assertEquals(5, firstCall.tools().size());
         assertEquals("find_assignment", firstCall.tools().get(0).name());
         assertEquals("explain_assignment", firstCall.tools().get(1).name());
         assertEquals("generate_plan", firstCall.tools().get(2).name());
+        assertEquals("find_volunteer", firstCall.tools().get(3).name());
+        assertEquals("remove_volunteer", firstCall.tools().get(4).name());
         assertTrue(firstCall.tools().get(0).parameters().containsKey("properties"));
         assertFalse(((Map<?, ?>) firstCall.tools().get(0).parameters().get("properties")).containsKey("eventId"));
         assertFalse(((Map<?, ?>) firstCall.tools().get(1).parameters().get("properties")).containsKey("eventId"));
         assertFalse(((Map<?, ?>) firstCall.tools().get(2).parameters().get("properties")).containsKey("eventId"));
+        assertFalse(((Map<?, ?>) firstCall.tools().get(3).parameters().get("properties")).containsKey("eventId"));
+        assertFalse(((Map<?, ?>) firstCall.tools().get(4).parameters().get("properties")).containsKey("eventId"));
     }
 
     // c. loopStopsAtFiveLlmCalls
