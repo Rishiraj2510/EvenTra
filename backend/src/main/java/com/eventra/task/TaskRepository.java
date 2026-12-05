@@ -10,6 +10,7 @@ import java.util.UUID;
 public interface TaskRepository extends JpaRepository<Task, UUID> {
     List<Task> findByEventId(UUID eventId);
     long countByEventId(UUID eventId);
+    long countByEventIdAndStatusNot(UUID eventId, String status);
     List<Task> findByEventIdOrderByTaskDateAscStartTimeAscIdAsc(UUID eventId);
 }
 
