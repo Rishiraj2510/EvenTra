@@ -4,7 +4,6 @@ import { useAuth, getHomeRoute } from '../context/AuthContext'
 import {
   getAvailableEvents,
   getRegistrationView,
-  getVolunteer,
   submitRegistration,
   updateRegistration,
   withdrawRegistration,
@@ -35,29 +34,24 @@ function AvailableEventFormsContent({ user }) {
     reload,
   } = useFetch(fetchAvailableEventsCallback)
 
-  // Fetch volunteer profile for prefill
-  const volunteerId = user?.volunteerId
-  const fetchProfileCallback = useCallback(() => {
-    if (!volunteerId) return Promise.resolve(null)
-    return getVolunteer(volunteerId)
-  }, [volunteerId])
-
-  const { data: userProfile } = useFetch(fetchProfileCallback)
+  const userProfile = null
 
   // Modal State
   const [selectedEventRegistration, setSelectedEventRegistration] = useState(null)
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [modalLoading, setModalLoading] = useState(false)
+  const [viewError, setViewError] = useState('')
 
   // Open Registration Modal
-  const handleOpenRegistration = async (eventId) => {
+  const handleOpenRegistration = async (item) => {
     setModalLoading(true)
+    setViewError('')
     try {
-      const regView = await getRegistrationView(eventId)
+      const regView = await getRegistrationView(item.id, item)
       setSelectedEventRegistration(regView)
       setIsModalOpen(true)
     } catch (err) {
-      console.error('Failed to open registration view:', err)
+      setViewError(err instanceof Error ? err.message : 'Failed to load registration form.')
     } finally {
       setModalLoading(false)
     }
@@ -66,14 +60,14 @@ function AvailableEventFormsContent({ user }) {
   // Submit Registration
   const handleSubmitRegistration = async (payload) => {
     if (!selectedEventRegistration?.event?.id) return
-    await submitRegistration(selectedEventRegistration.event.id, payload)
+    await submitRegistration(selectedEventRegistration.event.id, payload, user?.name || '')
     await reload()
   }
 
   // Update Registration
   const handleUpdateRegistration = async (payload) => {
     if (!selectedEventRegistration?.event?.id) return
-    await updateRegistration(selectedEventRegistration.event.id, payload)
+    await updateRegistration(selectedEventRegistration.event.id, payload, user?.name || '')
     await reload()
   }
 
@@ -123,6 +117,13 @@ function AvailableEventFormsContent({ user }) {
         )}
 
         {/* Error State */}
+        {viewError && (
+          <div className="bg-error-container text-on-error-container px-4 py-3 rounded-xl flex items-center gap-2 font-body-sm text-body-sm">
+            <span className="material-symbols-outlined text-[18px]">error</span>
+            <span>{viewError}</span>
+          </div>
+        )}
+
         {!loading && error && (
           <div className="bg-surface-container-lowest rounded-xl shadow-sm p-12 flex flex-col items-center justify-center text-center border border-error/20">
             <span className="material-symbols-outlined text-[40px] text-error mb-space-sm">
@@ -234,7 +235,7 @@ function AvailableEventFormsContent({ user }) {
                     <button
                       type="button"
                       disabled={modalLoading}
-                      onClick={() => handleOpenRegistration(item.id)}
+                      onClick={() => handleOpenRegistration(item)}
                       className={`inline-flex items-center gap-1.5 px-4 h-9 rounded-lg font-label-md text-label-md font-semibold transition-all cursor-pointer ${
                         isRegistered
                           ? 'bg-surface-container-low hover:bg-surface-container text-on-surface'

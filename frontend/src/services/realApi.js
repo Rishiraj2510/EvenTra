@@ -238,3 +238,101 @@ export async function closeRegistration(eventId) {
   })
   return normalizeRegistrationForm(res, eventId)
 }
+
+function parseYearOfStudy(value) {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return Math.min(4, Math.max(1, Math.trunc(value)))
+  }
+  const match = String(value ?? '').match(/\d+/)
+  if (match) {
+    return Math.min(4, Math.max(1, parseInt(match[0], 10)))
+  }
+  return 1
+}
+
+function toExtraAnswersMap(extraAnswers) {
+  if (extraAnswers && !Array.isArray(extraAnswers) && typeof extraAnswers === 'object') {
+    return extraAnswers
+  }
+  const map = {}
+  if (Array.isArray(extraAnswers)) {
+    for (const item of extraAnswers) {
+      if (item && item.questionId) {
+        map[item.questionId] = typeof item.answer === 'string' ? item.answer : ''
+      }
+    }
+  }
+  return map
+}
+
+function toVolunteerRegistrationPayload(data, fullName) {
+  return {
+    fullName: (fullName || data?.fullName || '').trim(),
+    phone: (data?.phone || '').trim(),
+    department: (data?.department || '').trim(),
+    yearOfStudy: parseYearOfStudy(data?.yearOfStudy),
+    skills: Array.isArray(data?.skills) ? data.skills : [],
+    pastEventsCount: Number.isFinite(Number(data?.pastEventsCount)) ? Number(data.pastEventsCount) : 0,
+    availability: Array.isArray(data?.availability) ? data.availability : [],
+    maxHoursPerEvent: Number.isFinite(Number(data?.maxHoursPerEvent)) ? Number(data.maxHoursPerEvent) : 8,
+    interests: Array.isArray(data?.interests) ? data.interests : [],
+    notificationPreference: data?.notificationPreference || 'email',
+    extraAnswers: toExtraAnswersMap(data?.extraAnswers),
+  }
+}
+
+export async function getRegistrationView(eventId, cardItem = null) {
+  const view = await request(`/api/events/${encodeURIComponent(eventId)}/registration-form/view`)
+
+  let existingRegistration = null
+  if (view?.state === 'registered') {
+    try {
+      existingRegistration = await request(`/api/events/${encodeURIComponent(eventId)}/registrations/me`)
+    } catch (err) {
+      if (err?.status === 404) {
+        existingRegistration = null
+      } else {
+        throw err
+      }
+    }
+  }
+
+  return {
+    event: {
+      id: cardItem?.id || eventId,
+      name: cardItem?.name || '',
+      description: cardItem?.description || '',
+      startDate: cardItem?.startDate || '',
+      endDate: cardItem?.endDate || '',
+    },
+    form: {
+      eventId: view?.eventId || eventId,
+      status: view?.state === 'open' || view?.state === 'registered' ? 'open' : 'closed',
+      opensAt: view?.opensAt ?? '',
+      closesAt: view?.closesAt ?? '',
+      offeredSkills: Array.isArray(view?.offeredSkills) ? view.offeredSkills : [],
+      extraQuestions: Array.isArray(view?.extraQuestions) ? view.extraQuestions : [],
+    },
+    existingRegistration,
+  }
+}
+
+export async function submitRegistration(eventId, data, fullName = '') {
+  return request(`/api/events/${encodeURIComponent(eventId)}/registrations/me`, {
+    method: 'POST',
+    body: JSON.stringify(toVolunteerRegistrationPayload(data, fullName)),
+  })
+}
+
+export async function updateRegistration(eventId, data, fullName = '') {
+  return request(`/api/events/${encodeURIComponent(eventId)}/registrations/me`, {
+    method: 'PUT',
+    body: JSON.stringify(toVolunteerRegistrationPayload(data, fullName)),
+  })
+}
+
+export async function withdrawRegistration(eventId) {
+  await request(`/api/events/${encodeURIComponent(eventId)}/registrations/me`, {
+    method: 'DELETE',
+  })
+}

@@ -376,7 +376,8 @@ export async function getAvailableEvents() {
   return realApi.getVolunteerEvents()
 }
 
-export async function getRegistrationView(eventId) {
+export async function getRegistrationView(eventId, cardItem) {
+  return realApi.getRegistrationView(eventId, cardItem)
   if (USE_MOCKS) {
     await new Promise((resolve) => setTimeout(resolve, 200))
     const event = mockEvents.find((e) => e.id === eventId)
@@ -407,7 +408,8 @@ export async function getRegistrationView(eventId) {
   return response.json()
 }
 
-export async function submitRegistration(eventId, data) {
+export async function submitRegistration(eventId, data, fullName) {
+  return realApi.submitRegistration(eventId, data, fullName)
   if (USE_MOCKS) {
     await new Promise((resolve) => setTimeout(resolve, 300))
     const currentUser = getLoggedInUser()
@@ -493,7 +495,8 @@ export async function submitRegistration(eventId, data) {
   return response.json()
 }
 
-export async function updateRegistration(eventId, data) {
+export async function updateRegistration(eventId, data, fullName) {
+  return realApi.updateRegistration(eventId, data, fullName)
   if (USE_MOCKS) {
     await new Promise((resolve) => setTimeout(resolve, 250))
     const currentUser = getLoggedInUser()
@@ -544,6 +547,7 @@ export async function updateRegistration(eventId, data) {
 }
 
 export async function withdrawRegistration(eventId) {
+  return realApi.withdrawRegistration(eventId)
   if (USE_MOCKS) {
     await new Promise((resolve) => setTimeout(resolve, 200))
     const currentUser = getLoggedInUser()

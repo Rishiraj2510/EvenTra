@@ -72,7 +72,7 @@ function VolunteerRegistrationModalContent({
     let yearNum = 1
     if (source.yearOfStudy) {
       const match = String(source.yearOfStudy).match(/\d+/)
-      if (match) yearNum = Math.min(5, Math.max(1, parseInt(match[0], 10)))
+      if (match) yearNum = Math.min(4, Math.max(1, parseInt(match[0], 10)))
     }
 
     // Prefill skills from event offered skills
@@ -458,7 +458,6 @@ function VolunteerRegistrationModalContent({
                   <option value={2}>2nd Year (Sophomore)</option>
                   <option value={3}>3rd Year (Junior)</option>
                   <option value={4}>4th Year (Senior)</option>
-                  <option value={5}>5th Year (Postgrad / Dual)</option>
                 </select>
               </div>
             </div>
