@@ -26,7 +26,7 @@ public final class AgentTools {
 
         LlmTool findTool = new LlmTool(
                 "find_assignment",
-                "Find assignment numbers matching volunteer name and/or task title in the event plan",
+                "searches only the generated plan; use it for who is assigned to which task.",
                 findParams
         );
 
@@ -66,7 +66,7 @@ public final class AgentTools {
 
         LlmTool findVolunteerTool = new LlmTool(
                 "find_volunteer",
-                "Find volunteer numbers matching volunteer name in this event",
+                "lists or finds registered volunteers (names) for this event; works without a plan.",
                 findVolParams
         );
 
