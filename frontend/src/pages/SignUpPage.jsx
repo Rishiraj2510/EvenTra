@@ -5,10 +5,6 @@ import { registerVolunteer } from '../services/api'
 import { APP_NAME, ALLOWED_EMAIL_DOMAIN } from '../config'
 import logoMark from '../assets/logo-mark.svg'
 
-function getUtf8ByteLength(str) {
-  return new TextEncoder().encode(str).length
-}
-
 export default function SignUpPage() {
   const { user, register } = useAuth()
 
@@ -38,43 +34,21 @@ export default function SignUpPage() {
     const errors = { fullName: '', email: '', password: '', confirmPassword: '' }
     let isValid = true
 
-    // Full name 2-100 characters
-    const trimmedName = fullName.trim()
-    if (!trimmedName) {
+    if (!fullName.trim()) {
       errors.fullName = 'Full name is required'
       isValid = false
-    } else if (trimmedName.length < 2 || trimmedName.length > 100) {
-      errors.fullName = 'Full name must be between 2 and 100 characters'
+    }
+
+    if (!email.trim()) {
+      errors.email = 'Email is required'
       isValid = false
     }
 
-    // Email must end exactly with @acropolis.in (case-insensitive, trimmed)
-    const trimmedEmail = email.trim()
-    const requiredSuffix = `@${ALLOWED_EMAIL_DOMAIN.toLowerCase()}`
-    if (!trimmedEmail) {
-      errors.email = 'College email address is required'
-      isValid = false
-    } else if (
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail) ||
-      !trimmedEmail.toLowerCase().endsWith(requiredSuffix)
-    ) {
-      errors.email = `Email must be a valid college address ending with @${ALLOWED_EMAIL_DOMAIN}`
-      isValid = false
-    }
-
-    // Password at least 10 chars, at most 72 bytes in UTF-8
     if (!password) {
       errors.password = 'Password is required'
       isValid = false
-    } else if (password.length < 10) {
-      errors.password = 'Password must be at least 10 characters'
-      isValid = false
-    } else if (getUtf8ByteLength(password) > 72) {
-      errors.password = 'Password must not exceed 72 bytes'
-      isValid = false
     }
 
-    // Confirm password must match
     if (!confirmPassword) {
       errors.confirmPassword = 'Confirm your password'
       isValid = false
@@ -273,6 +247,7 @@ export default function SignUpPage() {
                   <input
                     id="signupEmail"
                     type="email"
+                    autoComplete="username"
                     value={email}
                     onChange={(e) => {
                       setEmail(e.target.value)
@@ -308,6 +283,7 @@ export default function SignUpPage() {
                   <input
                     id="signupPassword"
                     type={showPassword ? 'text' : 'password'}
+                    autoComplete="new-password"
                     value={password}
                     onChange={(e) => {
                       setPassword(e.target.value)

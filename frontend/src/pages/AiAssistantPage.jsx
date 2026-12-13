@@ -4,19 +4,22 @@ import { useAuth, getHomeRoute } from '../context/AuthContext'
 import { useEvent } from '../context/EventContext'
 import { APP_NAME } from '../config'
 import {
-  getAgentHistory,
-  getAuditLog,
-  sendAgentMessage,
-  resolveApproval,
-} from '../services/api'
+  sendChat,
+  listApprovals,
+  approveApproval,
+  rejectApproval,
+  listAudit,
+  describeApproval,
+} from '../services/agentApi'
 
 export default function AiAssistantPage() {
   const { role } = useAuth()
   const { events, selectedEventId, setSelectedEventId, selectedEvent } = useEvent()
 
-  // Chat message & audit state
+  // Chat message, approvals & audit state
   const [messages, setMessages] = useState([])
   const [auditLogs, setAuditLogs] = useState([])
+  const [approvals, setApprovals] = useState([])
   const [inputText, setInputText] = useState('')
   const [isSending, setIsSending] = useState(false)
   const [resolvingApprovalId, setResolvingApprovalId] = useState(null)
@@ -34,32 +37,38 @@ export default function AiAssistantPage() {
     scrollToBottom()
   }, [messages, isSending])
 
-  // Load chat history & audit log when event changes
+  // Load audit log and approvals when event changes (chat history lives only in React state)
   useEffect(() => {
     let ignore = false
-    if (!selectedEventId) {
-      Promise.resolve().then(() => {
-        if (!ignore) {
-          setMessages([])
+    Promise.resolve().then(() => {
+      if (!ignore) {
+        setMessages([])
+        setErrorMsg('')
+        setLastFailedMessage(null)
+        if (!selectedEventId) {
           setAuditLogs([])
+          setApprovals([])
         }
-      })
+      }
+    })
+
+    if (!selectedEventId) {
       return () => {
         ignore = true
       }
     }
 
-    Promise.all([getAgentHistory(selectedEventId), getAuditLog(selectedEventId)])
-      .then(([history, audit]) => {
+    Promise.all([listAudit(selectedEventId), listApprovals(selectedEventId)])
+      .then(([audit, approvalList]) => {
         if (!ignore) {
-          setMessages(history || [])
           setAuditLogs(audit || [])
+          setApprovals(approvalList || [])
           setErrorMsg('')
         }
       })
       .catch((err) => {
         if (!ignore) {
-          setErrorMsg(err.message || 'Failed to load conversation history')
+          setErrorMsg(err.message || 'Failed to load assistant activity')
         }
       })
 
@@ -69,13 +78,17 @@ export default function AiAssistantPage() {
   }, [selectedEventId])
 
   // Handle message sending
-  const handleSend = useCallback(async (textToSend) => {
+  const handleSend = useCallback(async (textToSend, retryFailedId = null) => {
     const text = (textToSend || inputText).trim()
     if (!text || isSending || !selectedEventId) return
 
     setInputText('')
     setErrorMsg('')
     setLastFailedMessage(null)
+
+    const baseMessages = retryFailedId
+      ? messages.filter((m) => m.id !== retryFailedId)
+      : messages
 
     // Optimistically append user message
     const tempUserMsg = {
@@ -86,22 +99,26 @@ export default function AiAssistantPage() {
       toolCalls: [],
       approval: null,
     }
-    setMessages((prev) => [...prev, tempUserMsg])
+    const historyForApi = [...baseMessages, tempUserMsg]
+    setMessages(historyForApi)
     setIsSending(true)
 
     try {
-      const assistantMsg = await sendAgentMessage(selectedEventId, text)
+      const assistantMsg = await sendChat(selectedEventId, historyForApi)
       setMessages((prev) => [...prev.filter((m) => m.id !== tempUserMsg.id), tempUserMsg, assistantMsg])
-      // Refresh audit logs
-      const updatedAudit = await getAuditLog(selectedEventId)
+      const [updatedAudit, updatedApprovals] = await Promise.all([
+        listAudit(selectedEventId),
+        listApprovals(selectedEventId),
+      ])
       setAuditLogs(updatedAudit || [])
+      setApprovals(updatedApprovals || [])
     } catch (err) {
       setErrorMsg(err.message || 'Failed to send message')
-      setLastFailedMessage(text)
+      setLastFailedMessage({ id: tempUserMsg.id, text })
     } finally {
       setIsSending(false)
     }
-  }, [inputText, isSending, selectedEventId])
+  }, [inputText, isSending, selectedEventId, messages])
 
   // Handle keypress (Enter to send, Shift+Enter for new line)
   const handleKeyDown = (e) => {
@@ -118,23 +135,15 @@ export default function AiAssistantPage() {
     setErrorMsg('')
 
     try {
-      await resolveApproval(approvalId, decision)
-      // Update local message approval status
-      setMessages((prev) =>
-        prev.map((msg) => {
-          if (msg.approval && msg.approval.id === approvalId) {
-            return {
-              ...msg,
-              approval: { ...msg.approval, status: decision },
-            }
-          }
-          return msg
-        })
-      )
+      if (decision === 'approved') {
+        await approveApproval(approvalId)
+      } else {
+        await rejectApproval(approvalId)
+      }
       // Append an assistant follow-up note into chat
       const followUpText =
         decision === 'approved'
-          ? 'Action approved and committed to the workspace successfully.'
+          ? 'Approved. The action was executed.'
           : 'Action was rejected. No changes were made.'
       setMessages((prev) => [
         ...prev,
@@ -147,12 +156,19 @@ export default function AiAssistantPage() {
           approval: null,
         },
       ])
-      // Refresh audit logs
-      const updatedAudit = await getAuditLog(selectedEventId)
-      setAuditLogs(updatedAudit || [])
     } catch (err) {
       setErrorMsg(err.message || 'Failed to process approval')
     } finally {
+      try {
+        const [updatedAudit, updatedApprovals] = await Promise.all([
+          listAudit(selectedEventId),
+          listApprovals(selectedEventId),
+        ])
+        setAuditLogs(updatedAudit || [])
+        setApprovals(updatedApprovals || [])
+      } catch {
+        // Preserve primary errorMsg if refresh fails
+      }
       setResolvingApprovalId(null)
     }
   }
@@ -163,11 +179,14 @@ export default function AiAssistantPage() {
   }
 
   const exampleChips = [
-    'We need 3 people for stage management on Friday evening',
-    'Run the solver for this event',
     'Explain the first assignment',
-    'A volunteer dropped out, find a replacement',
+    'Which volunteers are on the registration desk?',
+    'Generate a draft plan for this event',
+    'List volunteers named Alex',
   ]
+
+  const pendingApprovals = approvals.filter((a) => a.status === 'pending')
+  const recentResolvedApprovals = approvals.filter((a) => a.status !== 'pending').slice(0, 5)
 
   // Redirect volunteers away (role protection: organiser/coordinator only)
   if (role === 'volunteer') {
@@ -247,7 +266,7 @@ export default function AiAssistantPage() {
                   </div>
                   {lastFailedMessage && (
                     <button
-                      onClick={() => handleSend(lastFailedMessage)}
+                      onClick={() => handleSend(lastFailedMessage.text, lastFailedMessage.id)}
                       className="px-3 py-1 bg-surface-container-lowest text-on-surface rounded-lg font-label-sm text-label-sm shadow-sm cursor-pointer hover:opacity-90"
                     >
                       Retry
@@ -456,7 +475,7 @@ export default function AiAssistantPage() {
                     </div>
                     <div className="flex flex-col gap-1 items-start">
                       <span className="font-label-sm text-label-sm text-outline px-1">
-                        {APP_NAME} Assistant is thinking...
+                        {APP_NAME} Assistant is thinking (the first reply can take up to a minute)...
                       </span>
                       <div className="rounded-2xl rounded-tl-sm p-4 bg-surface-container-low flex items-center gap-2">
                         <div className="w-2 h-2 rounded-full bg-primary animate-bounce" />
@@ -506,95 +525,178 @@ export default function AiAssistantPage() {
               </div>
             </section>
 
-            {/* Right Panel: Audit Log & Tool Trace */}
-            <aside className="w-full lg:w-[380px] shrink-0 bg-surface-container-lowest rounded-xl shadow-sm flex flex-col border border-surface-container/60 overflow-hidden sticky top-20">
-              {/* Panel Header */}
-              <div className="px-space-lg py-4 bg-surface-container-low/60 border-b border-surface-container/60 flex items-center justify-between">
-                <div className="flex items-center gap-space-sm">
-                  <span className="material-symbols-outlined text-outline text-[20px]">
-                    history_edu
-                  </span>
-                  <h3 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
-                    Tool Audit Log
-                  </h3>
-                </div>
-                <span className="px-2 py-0.5 rounded-full bg-surface-container text-on-surface font-label-sm text-label-sm font-semibold">
-                  {auditLogs.length}
-                </span>
-              </div>
-
-              {/* Panel Body */}
-              <div className="flex flex-col p-space-md gap-space-sm max-h-[600px] overflow-y-auto">
-                {auditLogs.length === 0 ? (
-                  <div className="flex flex-col items-center justify-center py-space-xl text-center px-space-md">
-                    <div className="w-12 h-12 rounded-xl bg-surface-container-low text-outline flex items-center justify-center mb-space-sm">
-                      <span className="material-symbols-outlined text-[24px]">terminal</span>
-                    </div>
-                    <p className="font-body-md text-body-md text-on-surface font-medium">No activity yet</p>
-                    <p className="font-body-sm text-body-sm text-on-surface-variant mt-1 max-w-[240px]">
-                      Tool execution traces and human approval decisions will appear here.
-                    </p>
+            {/* Right Panel: Pending Approvals & Activity Log */}
+            <aside className="w-full lg:w-[380px] shrink-0 flex flex-col gap-space-lg sticky top-20">
+              {/* Pending Approvals Card */}
+              <div className="bg-surface-container-lowest rounded-xl shadow-sm flex flex-col border border-surface-container/60 overflow-hidden">
+                {/* Panel Header */}
+                <div className="px-space-lg py-4 bg-surface-container-low/60 border-b border-surface-container/60 flex items-center justify-between">
+                  <div className="flex items-center gap-space-sm">
+                    <span className="material-symbols-outlined text-outline text-[20px]">
+                      verified_user
+                    </span>
+                    <h3 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
+                      Pending approvals
+                    </h3>
                   </div>
-                ) : (
-                  <div className="flex flex-col gap-space-sm relative">
-                    <div className="absolute left-4 top-4 bottom-4 w-0.5 bg-surface-container" />
-                    {auditLogs.map((entry) => (
-                      <div key={entry.id} className="relative flex items-start gap-space-md">
-                        <div
-                          className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 z-10 shadow-xs text-on-primary ${
-                            entry.status === 'committed' || entry.status === 'success'
-                              ? 'bg-secondary'
-                              : entry.status === 'rejected'
-                              ? 'bg-error'
-                              : 'bg-primary'
-                          }`}
-                        >
-                          <span className="material-symbols-outlined text-[16px]">
-                            {entry.status === 'committed' || entry.status === 'success'
-                              ? 'check'
-                              : entry.status === 'rejected'
-                              ? 'close'
-                              : 'smart_toy'}
+                  <span className="px-2 py-0.5 rounded-full bg-surface-container text-on-surface font-label-sm text-label-sm font-semibold">
+                    {pendingApprovals.length}
+                  </span>
+                </div>
+
+                {/* Panel Body */}
+                <div className="flex flex-col p-space-md gap-space-sm max-h-[600px] overflow-y-auto">
+                  {pendingApprovals.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center py-space-md text-center px-space-md">
+                      <p className="font-body-md text-body-md text-on-surface font-medium">
+                        No approvals waiting
+                      </p>
+                    </div>
+                  ) : (
+                    pendingApprovals.map((a) => (
+                      <div
+                        key={a.id}
+                        className="flex flex-col gap-space-xs p-space-sm rounded-lg bg-surface-container-low border border-surface-container/60"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="font-body-sm text-body-sm text-on-surface font-medium">
+                            {describeApproval(a)}
+                          </span>
+                          <span className="font-label-sm text-label-sm text-on-surface-variant shrink-0">
+                            {new Date(a.createdAt).toLocaleTimeString([], {
+                              hour: '2-digit',
+                              minute: '2-digit',
+                              second: '2-digit',
+                            })}
                           </span>
                         </div>
-
-                        <div className="flex flex-col gap-0.5 flex-1 min-w-0 bg-surface-container-low p-space-sm rounded-lg border border-surface-container/60">
-                          <div className="flex items-center justify-between">
-                            <span className="font-mono font-label-md text-label-md text-primary font-medium truncate">
-                              {entry.tool}
-                            </span>
-                            <span className="font-label-sm text-label-sm text-on-surface-variant shrink-0">
-                              {new Date(entry.createdAt).toLocaleTimeString([], {
-                                hour: '2-digit',
-                                minute: '2-digit',
-                                second: '2-digit',
-                              })}
-                            </span>
-                          </div>
-
-                          <div className="flex items-center justify-between mt-1">
-                            <span
-                              className={`font-label-sm text-label-sm uppercase font-semibold ${
-                                entry.status === 'committed' || entry.status === 'success'
-                                  ? 'text-secondary'
-                                  : entry.status === 'rejected'
-                                  ? 'text-error'
-                                  : 'text-outline'
-                              }`}
-                            >
-                              {entry.status}
-                            </span>
-                            {entry.approvedBy && (
-                              <span className="font-body-sm text-body-sm text-outline">
-                                By {entry.approvedBy}
-                              </span>
-                            )}
-                          </div>
+                        <div className="flex items-center justify-end gap-space-xs pt-1">
+                          <button
+                            type="button"
+                            onClick={() => handleApproval(a.id, 'rejected')}
+                            disabled={resolvingApprovalId === a.id}
+                            className="px-3 py-1.5 rounded-lg bg-surface-container-lowest hover:bg-surface-container text-on-surface font-label-sm text-label-sm cursor-pointer transition-colors border border-surface-container disabled:opacity-50"
+                          >
+                            Reject
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleApproval(a.id, 'approved')}
+                            disabled={resolvingApprovalId === a.id}
+                            className="px-3 py-1.5 rounded-lg bg-primary hover:bg-primary-container text-on-primary font-label-sm text-label-sm cursor-pointer transition-colors disabled:opacity-50"
+                          >
+                            Approve
+                          </button>
                         </div>
                       </div>
-                    ))}
+                    ))
+                  )}
+
+                  {recentResolvedApprovals.length > 0 && (
+                    <div className="flex flex-col gap-1 pt-space-xs border-t border-surface-container/60">
+                      {recentResolvedApprovals.map((a) => (
+                        <div
+                          key={a.id}
+                          className="px-space-sm py-1 rounded bg-surface-container-low/60 font-label-sm text-label-sm text-on-surface-variant capitalize"
+                        >
+                          {a.status}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Activity Log Card */}
+              <div className="bg-surface-container-lowest rounded-xl shadow-sm flex flex-col border border-surface-container/60 overflow-hidden">
+                {/* Panel Header */}
+                <div className="px-space-lg py-4 bg-surface-container-low/60 border-b border-surface-container/60 flex items-center justify-between">
+                  <div className="flex items-center gap-space-sm">
+                    <span className="material-symbols-outlined text-outline text-[20px]">
+                      history_edu
+                    </span>
+                    <h3 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
+                      Activity Log
+                    </h3>
                   </div>
-                )}
+                  <span className="px-2 py-0.5 rounded-full bg-surface-container text-on-surface font-label-sm text-label-sm font-semibold">
+                    {auditLogs.length}
+                  </span>
+                </div>
+
+                {/* Panel Body */}
+                <div className="flex flex-col p-space-md gap-space-sm max-h-[600px] overflow-y-auto">
+                  {auditLogs.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center py-space-xl text-center px-space-md">
+                      <div className="w-12 h-12 rounded-xl bg-surface-container-low text-outline flex items-center justify-center mb-space-sm">
+                        <span className="material-symbols-outlined text-[24px]">terminal</span>
+                      </div>
+                      <p className="font-body-md text-body-md text-on-surface font-medium">No activity yet</p>
+                      <p className="font-body-sm text-body-sm text-on-surface-variant mt-1 max-w-[240px]">
+                        Tool execution traces and human approval decisions will appear here.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="flex flex-col gap-space-sm relative">
+                      <div className="absolute left-4 top-4 bottom-4 w-0.5 bg-surface-container" />
+                      {auditLogs.map((entry) => (
+                        <div key={entry.id} className="relative flex items-start gap-space-md">
+                          <div
+                            className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 z-10 shadow-xs text-on-primary ${
+                              entry.status === 'committed' || entry.status === 'success'
+                                ? 'bg-secondary'
+                                : entry.status === 'rejected' || entry.status === 'failed'
+                                ? 'bg-error'
+                                : 'bg-primary'
+                            }`}
+                          >
+                            <span className="material-symbols-outlined text-[16px]">
+                              {entry.status === 'committed' || entry.status === 'success'
+                                ? 'check'
+                                : entry.status === 'rejected' || entry.status === 'failed'
+                                ? 'close'
+                                : 'smart_toy'}
+                            </span>
+                          </div>
+
+                          <div className="flex flex-col gap-0.5 flex-1 min-w-0 bg-surface-container-low p-space-sm rounded-lg border border-surface-container/60">
+                            <div className="flex items-center justify-between">
+                              <span className="font-mono font-label-md text-label-md text-primary font-medium truncate">
+                                {entry.tool}
+                              </span>
+                              <span className="font-label-sm text-label-sm text-on-surface-variant shrink-0">
+                                {new Date(entry.createdAt).toLocaleTimeString([], {
+                                  hour: '2-digit',
+                                  minute: '2-digit',
+                                  second: '2-digit',
+                                })}
+                              </span>
+                            </div>
+
+                            <div className="flex items-center justify-between mt-1">
+                              <span
+                                className={`font-label-sm text-label-sm uppercase font-semibold ${
+                                  entry.status === 'committed' || entry.status === 'success'
+                                    ? 'text-secondary'
+                                    : entry.status === 'rejected' || entry.status === 'failed'
+                                    ? 'text-error'
+                                    : 'text-outline'
+                                }`}
+                              >
+                                {entry.status}
+                              </span>
+                              {entry.approvedBy && (
+                                <span className="font-body-sm text-body-sm text-outline">
+                                  By {entry.approvedBy}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
             </aside>
           </div>

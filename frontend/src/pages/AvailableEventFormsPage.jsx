@@ -10,7 +10,6 @@ import {
   withdrawRegistration,
 } from '../services/api'
 import { useFetch } from '../hooks/useFetch'
-import { getVolunteerEventFormStatus, isRegistrationOpen } from '../utils/registration'
 import VolunteerRegistrationModal from '../components/events/VolunteerRegistrationModal'
 
 export default function AvailableEventFormsPage() {
@@ -164,94 +163,78 @@ function AvailableEventFormsContent({ user }) {
         {/* Events Grid */}
         {!loading && !error && availableEvents && availableEvents.length > 0 && (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-space-lg">
-            {availableEvents.map(({ event, form, isRegistered }) => {
-              const statusKey = getVolunteerEventFormStatus(form, isRegistered)
-              const isOpen = isRegistrationOpen(form)
+            {availableEvents.map((item) => {
+              const state = item?.state
+              const isRegistered = state === 'registered'
+              const isOpen = state === 'open'
 
-              let buttonLabel = 'Register'
-              if (isRegistered) {
-                buttonLabel = isOpen ? 'View or edit' : 'View only'
-              } else if (!isOpen) {
+              let statusBadge = state || 'unknown'
+              let buttonLabel = 'View details'
+              if (state === 'registered') {
+                statusBadge = 'Registered'
+                buttonLabel = 'View or edit'
+              } else if (state === 'open') {
+                statusBadge = 'Open'
+                buttonLabel = 'Register'
+              } else if (state === 'full') {
+                statusBadge = 'Full'
+                buttonLabel = 'View details'
+              } else if (state === 'closed') {
+                statusBadge = 'Closed'
                 buttonLabel = 'View details'
               }
 
               return (
                 <div
-                  key={event.id}
+                  key={item.id}
                   className="bg-surface-container-lowest rounded-2xl shadow-sm border border-outline-variant/20 p-6 flex flex-col justify-between transition-all hover:shadow-md hover:border-outline-variant/40"
                 >
                   <div className="flex flex-col gap-3">
-                    {/* Top Row: Category & Status Chip */}
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-label-sm text-label-sm text-outline uppercase tracking-wider capitalize">
-                        {event.category || 'Collegiate Event'}
-                      </span>
+                    {/* Top Row: Status Chip */}
+                    <div className="flex items-center justify-end gap-2">
                       <span
                         className={`inline-flex items-center px-2.5 py-0.5 rounded-full font-label-sm text-[12px] font-semibold ${getStatusBadgeStyle(
-                          statusKey
+                          statusBadge
                         )}`}
                       >
-                        {statusKey}
+                        {statusBadge}
                       </span>
                     </div>
 
                     {/* Event Name */}
                     <h2 className="font-headline-md text-headline-md text-on-surface font-semibold tracking-tight">
-                      {event.name}
+                      {item.name}
                     </h2>
 
                     {/* Dates */}
-                    <div className="flex items-center gap-1.5 text-on-surface-variant font-body-sm text-body-sm">
-                      <span className="material-symbols-outlined text-[16px] text-outline">
-                        calendar_month
-                      </span>
-                      <span>
-                        {event.startDate}
-                        {event.endDate && event.endDate !== event.startDate
-                          ? ` - ${event.endDate}`
-                          : ''}
-                      </span>
-                    </div>
-
-                    {/* Description */}
-                    {event.description && (
-                      <p className="font-body-sm text-body-sm text-on-surface-variant line-clamp-2 mt-1">
-                        {event.description}
-                      </p>
+                    {(item.startDate || item.endDate) && (
+                      <div className="flex items-center gap-1.5 text-on-surface-variant font-body-sm text-body-sm">
+                        <span className="material-symbols-outlined text-[16px] text-outline">
+                          calendar_month
+                        </span>
+                        <span>
+                          {item.startDate}
+                          {item.endDate && item.endDate !== item.startDate
+                            ? ` - ${item.endDate}`
+                            : ''}
+                        </span>
+                      </div>
                     )}
 
-                    {/* Offered Skills preview */}
-                    {form.offeredSkills && form.offeredSkills.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5 pt-2">
-                        {form.offeredSkills.slice(0, 3).map((sk) => (
-                          <span
-                            key={sk}
-                            className="px-2 py-0.5 rounded-full bg-surface-container-low text-on-surface-variant font-label-sm text-[11px]"
-                          >
-                            {sk}
-                          </span>
-                        ))}
-                        {form.offeredSkills.length > 3 && (
-                          <span className="px-1.5 py-0.5 rounded-full bg-surface-container text-outline font-label-sm text-[11px]">
-                            +{form.offeredSkills.length - 3}
-                          </span>
-                        )}
-                      </div>
+                    {/* Description */}
+                    {item.description && (
+                      <p className="font-body-sm text-body-sm text-on-surface-variant line-clamp-2 mt-1">
+                        {item.description}
+                      </p>
                     )}
                   </div>
 
                   {/* Card Bottom CTA */}
-                  <div className="pt-6 mt-4 border-t border-outline-variant/15 flex items-center justify-between">
-                    <span className="font-body-sm text-[12px] text-outline">
-                      {form.maxResponses
-                        ? `${form.responseCount || 0} / ${form.maxResponses} slots`
-                        : `${form.responseCount || 0} registered`}
-                    </span>
-
+                  <div className="pt-6 mt-4 border-t border-outline-variant/15 flex items-center justify-end">
                     <button
                       type="button"
                       disabled={modalLoading}
-                      onClick={() => handleOpenRegistration(event.id)}
+                      onClick={() => handleOpenRegistration(item.id)}
                       className={`inline-flex items-center gap-1.5 px-4 h-9 rounded-lg font-label-md text-label-md font-semibold transition-all cursor-pointer ${
                         isRegistered
                           ? 'bg-surface-container-low hover:bg-surface-container text-on-surface'

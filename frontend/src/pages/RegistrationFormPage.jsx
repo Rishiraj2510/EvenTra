@@ -11,6 +11,7 @@ import {
   getPlan,
 } from '../services/api'
 import { useFetch } from '../hooks/useFetch'
+import { PRESET_SKILLS } from '../constants/presetSkills'
 
 export default function RegistrationFormPage() {
   const { role } = useAuth()
@@ -216,7 +217,8 @@ function RegistrationFormEditor({ selectedEventId, formData, tasks, isPlanPublis
   const handleAddSkill = (skillToAdd) => {
     const trimmed = (skillToAdd || newSkillInput).trim()
     if (!trimmed) return
-    if (formState.offeredSkills.includes(trimmed)) {
+    const lower = trimmed.toLowerCase()
+    if (formState.offeredSkills.some((s) => s.trim().toLowerCase() === lower)) {
       setNewSkillInput('')
       return
     }
@@ -426,7 +428,7 @@ function RegistrationFormEditor({ selectedEventId, formData, tasks, isPlanPublis
               </h2>
             </div>
             <p className="font-body-md text-body-md text-on-surface-variant mt-1">
-              Select the skills volunteers can choose when registering. Prefilled from this event&apos;s tasks.
+              Select the skills volunteers can choose when registering. Pick from the list, add your own, or use skills from this event&apos;s tasks.
             </p>
           </div>
 
@@ -461,6 +463,46 @@ function RegistrationFormEditor({ selectedEventId, formData, tasks, isPlanPublis
           {/* Add custom skill input and task suggestions */}
           {!isPlanPublished && (
             <div className="flex flex-col gap-space-sm pt-1">
+              {(() => {
+                const offeredLower = new Set(
+                  formState.offeredSkills.map((s) => s.trim().toLowerCase())
+                )
+                const availablePresets = PRESET_SKILLS.filter(
+                  (skill) => !offeredLower.has(skill.toLowerCase())
+                )
+                const allAdded = availablePresets.length === 0
+                return (
+                  <div className="flex flex-col gap-1 max-w-md">
+                    <label
+                      htmlFor="preset-skill-select"
+                      className="font-label-sm text-label-sm text-outline"
+                    >
+                      Choose from common skills
+                    </label>
+                    <select
+                      id="preset-skill-select"
+                      value=""
+                      disabled={allAdded}
+                      onChange={(e) => {
+                        if (e.target.value) {
+                          handleAddSkill(e.target.value)
+                        }
+                      }}
+                      className="w-full h-9 px-space-md rounded-lg bg-surface-container-low text-on-surface font-body-md text-body-md border border-outline-variant/30 focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      <option value="" disabled>
+                        {allAdded ? 'All common skills added' : 'Select a skill...'}
+                      </option>
+                      {availablePresets.map((skill) => (
+                        <option key={skill} value={skill}>
+                          {skill}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )
+              })()}
+
               <div className="flex items-center gap-2 max-w-md">
                 <input
                   type="text"
