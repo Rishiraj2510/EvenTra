@@ -217,20 +217,7 @@ export async function deleteTask(id) {
 }
 
 export async function getVolunteers(eventId) {
-  if (USE_MOCKS) {
-    await new Promise((resolve) => setTimeout(resolve, 200))
-    if (!eventId) {
-      return [...mockVolunteersStore]
-    }
-    return mockVolunteersStore.filter((v) => v.eventId === eventId)
-  }
-
-  const url = eventId ? `/api/volunteers?eventId=${encodeURIComponent(eventId)}` : '/api/volunteers'
-  const response = await fetch(url)
-  if (!response.ok) {
-    throw new Error(`Failed to fetch volunteers: ${response.statusText}`)
-  }
-  return response.json()
+  return realApi.getVolunteers(eventId)
 }
 
 export async function getVolunteer(id) {
