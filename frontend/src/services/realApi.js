@@ -336,3 +336,20 @@ export async function withdrawRegistration(eventId) {
     method: 'DELETE',
   })
 }
+
+export async function getVolunteers(eventId) {
+  if (!eventId) return []
+  const data = await request(`/api/volunteers?eventId=${encodeURIComponent(eventId)}`)
+  if (!Array.isArray(data)) return []
+  return data.map((v) => ({
+    ...v,
+    skills: Array.isArray(v?.skills) ? v.skills : [],
+    availability: Array.isArray(v?.availability) ? v.availability : [],
+    interests: Array.isArray(v?.interests) ? v.interests : [],
+    pastEventsCount: v?.pastEventsCount ?? 0,
+    yearOfStudy:
+      typeof v?.yearOfStudy === 'number'
+        ? `Year ${v.yearOfStudy}`
+        : v?.yearOfStudy || '',
+  }))
+}
