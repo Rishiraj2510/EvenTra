@@ -2,7 +2,6 @@ import { mockEvents } from '../mocks/events.js'
 import { demoUser, demoVolunteerUser } from '../mocks/users.js'
 import { initialTasks } from '../mocks/tasks.js'
 import { initialVolunteers } from '../mocks/volunteers.js'
-import { createEmptyDashboardSummary } from '../mocks/dashboard.js'
 import { initialPlans, createEmptyPlan, computePlanSummary } from '../mocks/plan.js'
 import { calculateFitScore } from '../utils/scoring.js'
 import { createMessage, createToolCall, createApproval, createAuditEntry } from '../mocks/agent.js'
@@ -650,43 +649,7 @@ export async function updateCertificateTemplate(eventId, template) {
 }
 
 export async function getDashboardSummary(eventId) {
-  if (USE_MOCKS) {
-    await new Promise((resolve) => setTimeout(resolve, 200))
-    const summary = createEmptyDashboardSummary()
-    if (!eventId) {
-      return summary
-    }
-
-    const volunteers = mockVolunteersStore.filter((v) => v.eventId === eventId)
-    const tasks = mockTasksStore.filter((t) => t.eventId === eventId)
-    const currentPlan = mockPlansStore.find((p) => p.eventId === eventId)
-
-    const totalHeadcountRequired = tasks.reduce((sum, t) => sum + (Number(t.headcount) || 1), 0)
-    const headcountFilled = currentPlan?.status && currentPlan.status !== 'none'
-      ? (currentPlan.summary?.headcountFilled ?? currentPlan.assignments.length)
-      : null
-    const openSkillGaps = currentPlan?.status && currentPlan.status !== 'none'
-      ? (currentPlan.summary?.skillGapCount ?? currentPlan.skillGaps.length)
-      : null
-
-    return {
-      ...summary,
-      volunteersRegistered: volunteers.length,
-      activeTasks: tasks.length,
-      headcountFilled,
-      headcountRequired: totalHeadcountRequired > 0 ? totalHeadcountRequired : null,
-      openSkillGaps,
-      alerts: [],
-      planStatus: currentPlan?.status || 'none',
-      workloadPerVolunteer: [],
-    }
-  }
-
-  const response = await fetch(`/api/events/${encodeURIComponent(eventId)}/dashboard`)
-  if (!response.ok) {
-    throw new Error(`Failed to fetch dashboard summary: ${response.statusText}`)
-  }
-  return response.json()
+  return realApi.getDashboardSummary(eventId)
 }
 
 export async function getPlan(eventId) {

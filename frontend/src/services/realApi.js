@@ -353,3 +353,7 @@ export async function getVolunteers(eventId) {
         : v?.yearOfStudy || '',
   }))
 }
+
+export async function getDashboardSummary(eventId) {
+  return request(`/api/events/${encodeURIComponent(eventId)}/dashboard`)
+}
