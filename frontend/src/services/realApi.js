@@ -1,0 +1,240 @@
+let onUnauthorizedCallback = null
+
+export function setOnUnauthorized(handler) {
+  onUnauthorizedCallback = typeof handler === 'function' ? handler : null
+}
+
+export async function request(url, options = {}, { skipUnauthorizedCallback = false } = {}) {
+  const method = (options.method || 'GET').toUpperCase()
+  const headers = { ...(options.headers || {}) }
+
+  if (method === 'POST' || method === 'PUT' || method === 'PATCH' || method === 'DELETE') {
+    headers['X-Requested-With'] = 'EvenTra'
+  }
+
+  if (options.body !== undefined && options.body !== null) {
+    headers['Content-Type'] = 'application/json'
+  }
+
+  const res = await fetch(url, {
+    ...options,
+    method,
+    credentials: 'include',
+    headers,
+  })
+
+  let data = null
+  if (res.status !== 204) {
+    try {
+      const text = await res.text()
+      if (text && text.trim().length > 0) {
+        data = JSON.parse(text)
+      }
+    } catch {
+      data = null
+    }
+  }
+
+  if (!res.ok) {
+    if (res.status === 401 && !skipUnauthorizedCallback && onUnauthorizedCallback) {
+      onUnauthorizedCallback()
+    }
+
+    const bodyError =
+      data && typeof data.error === 'string' && data.error.trim().length > 0
+        ? data.error.trim()
+        : data && typeof data === 'object' && !Array.isArray(data)
+        ? Object.values(data)
+            .filter((v) => typeof v === 'string' && v.trim().length > 0)
+            .join('; ') || null
+        : null
+
+    let fallbackMessage = 'Request failed'
+    if (res.status === 401) {
+      fallbackMessage = 'Please sign in again'
+    } else if (res.status === 403) {
+      fallbackMessage = 'You do not have access'
+    } else if (res.status === 429) {
+      fallbackMessage = 'Too many requests, try again shortly'
+    }
+
+    const error = new Error(bodyError || fallbackMessage)
+    error.status = res.status
+    throw error
+  }
+
+  return data
+}
+
+export async function me() {
+  try {
+    return await request('/api/auth/me', {}, { skipUnauthorizedCallback: true })
+  } catch (err) {
+    if (err?.status === 401) {
+      return null
+    }
+    throw err
+  }
+}
+
+export async function login(email, password) {
+  return request(
+    '/api/auth/login',
+    {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    },
+    { skipUnauthorizedCallback: true }
+  )
+}
+
+export async function register(fullName, email, password) {
+  return request(
+    '/api/auth/register',
+    {
+      method: 'POST',
+      body: JSON.stringify({ fullName, email, password }),
+    },
+    { skipUnauthorizedCallback: true }
+  )
+}
+
+export async function logout() {
+  return request('/api/auth/logout', {
+    method: 'POST',
+  })
+}
+
+export function toUiEvent(event) {
+  if (!event) return event
+  return {
+    ...event,
+    category: null,
+    startDate: typeof event.startDate === 'string' ? event.startDate.slice(0, 10) : '',
+    endDate: typeof event.endDate === 'string' ? event.endDate.slice(0, 10) : '',
+  }
+}
+
+export function toApiEvent(ui) {
+  const payload = {
+    name: ui?.name,
+    description: ui?.description,
+    status: ui?.status,
+    certificateTemplate: ui?.certificateTemplate ?? null,
+  }
+
+  if (typeof ui?.startDate === 'string' && ui.startDate.trim().length > 0) {
+    payload.startDate = `${ui.startDate.trim().slice(0, 10)}T00:00:00Z`
+  }
+
+  if (typeof ui?.endDate === 'string' && ui.endDate.trim().length > 0) {
+    payload.endDate = `${ui.endDate.trim().slice(0, 10)}T00:00:00Z`
+  }
+
+  return payload
+}
+
+export async function getEvents() {
+  const data = await request('/api/events')
+  return Array.isArray(data) ? data.map(toUiEvent) : []
+}
+
+export async function createEvent(eventData) {
+  const created = await request('/api/events', {
+    method: 'POST',
+    body: JSON.stringify(toApiEvent(eventData)),
+  })
+  return toUiEvent(created)
+}
+
+export async function updateEvent(id, eventData) {
+  const updated = await request(`/api/events/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    body: JSON.stringify(toApiEvent(eventData)),
+  })
+  return toUiEvent(updated)
+}
+
+export async function deleteEvent(id) {
+  return request(`/api/events/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  })
+}
+
+export async function getVolunteerEvents() {
+  const data = await request('/api/volunteer/events')
+  return Array.isArray(data) ? data.map(toUiEvent) : []
+}
+
+function toIsoOrNull(value) {
+  if (typeof value !== 'string' || value.trim().length === 0) {
+    return null
+  }
+  const d = new Date(value)
+  return Number.isNaN(d.getTime()) ? value.trim() : d.toISOString()
+}
+
+function normalizeRegistrationForm(form, eventId) {
+  if (!form) {
+    return {
+      eventId,
+      status: 'draft',
+      opensAt: '',
+      closesAt: '',
+      maxResponses: null,
+      offeredSkills: [],
+      extraQuestions: [],
+      responseCount: 0,
+    }
+  }
+  return {
+    ...form,
+    opensAt: form.opensAt ?? '',
+    closesAt: form.closesAt ?? '',
+    maxResponses: form.maxResponses ?? null,
+    offeredSkills: Array.isArray(form.offeredSkills) ? form.offeredSkills : [],
+    extraQuestions: Array.isArray(form.extraQuestions) ? form.extraQuestions : [],
+  }
+}
+
+export async function getRegistrationForm(eventId) {
+  if (!eventId) return null
+  try {
+    const data = await request(`/api/events/${encodeURIComponent(eventId)}/registration-form`)
+    return normalizeRegistrationForm(data, eventId)
+  } catch (err) {
+    if (err?.status === 404) {
+      return normalizeRegistrationForm(null, eventId)
+    }
+    throw err
+  }
+}
+
+export async function saveRegistrationForm(eventId, data) {
+  const payload = {
+    opensAt: toIsoOrNull(data?.opensAt),
+    closesAt: toIsoOrNull(data?.closesAt),
+    maxResponses: data?.maxResponses ?? null,
+    offeredSkills: Array.isArray(data?.offeredSkills) ? data.offeredSkills : [],
+    extraQuestions: Array.isArray(data?.extraQuestions) ? data.extraQuestions : [],
+  }
+  const saved = await request(`/api/events/${encodeURIComponent(eventId)}/registration-form`, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  })
+  return normalizeRegistrationForm(saved, eventId)
+}
+
+export async function openRegistration(eventId) {
+  const res = await request(`/api/events/${encodeURIComponent(eventId)}/registration-form/open`, {
+    method: 'POST',
+  })
+  return normalizeRegistrationForm(res, eventId)
+}
+
+export async function closeRegistration(eventId) {
+  const res = await request(`/api/events/${encodeURIComponent(eventId)}/registration-form/close`, {
+    method: 'POST',
+  })
+  return normalizeRegistrationForm(res, eventId)
+}

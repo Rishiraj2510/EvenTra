@@ -5,12 +5,19 @@ import { useAuth } from './AuthContext'
 const EventContext = createContext(null)
 
 export function EventProvider({ children }) {
-  const { selectedEventId, setSelectedEventId } = useAuth()
+  const { user, authLoading, selectedEventId, setSelectedEventId } = useAuth()
   const [events, setEvents] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
 
   const fetchEvents = useCallback(async () => {
+    if (!user) {
+      setEvents([])
+      setError(null)
+      setLoading(false)
+      return []
+    }
+
     try {
       setLoading(true)
       const data = await getEvents()
@@ -22,10 +29,25 @@ export function EventProvider({ children }) {
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [user])
 
   useEffect(() => {
+    if (authLoading) return
+
     let ignore = false
+    if (!user) {
+      Promise.resolve().then(() => {
+        if (!ignore) {
+          setEvents([])
+          setError(null)
+          setLoading(false)
+        }
+      })
+      return () => {
+        ignore = true
+      }
+    }
+
     getEvents()
       .then((data) => {
         if (!ignore) {
@@ -40,10 +62,11 @@ export function EventProvider({ children }) {
           setLoading(false)
         }
       })
+
     return () => {
       ignore = true
     }
-  }, [])
+  }, [user, authLoading])
 
   const selectedEvent = useMemo(() => {
     return events.find((e) => e.id === selectedEventId) || null

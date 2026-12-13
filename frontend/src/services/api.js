@@ -18,6 +18,7 @@ import {
 } from '../mocks/registrationForms.js'
 import { isRegistrationOpen } from '../utils/registration.js'
 import { ALLOWED_EMAIL_DOMAIN } from '../config.js'
+import * as realApi from './realApi.js'
 
 export const USE_MOCKS = true
 
@@ -86,233 +87,35 @@ export async function login(email, password) {
     throw new Error('Password is required')
   }
 
-  if (USE_MOCKS) {
-    await new Promise((resolve) => setTimeout(resolve, 350))
-    const trimmed = email.trim().toLowerCase()
-
-    // Check if the user is a registered mock volunteer
-    const mockVolunteers = getMockRegisteredVolunteers()
-    const registeredUser = mockVolunteers.find((u) => u.email.toLowerCase() === trimmed)
-    if (registeredUser) {
-      return {
-        id: registeredUser.id,
-        name: registeredUser.name,
-        email: registeredUser.email,
-        role: 'volunteer',
-        displayRole: 'Student Volunteer',
-        volunteerId: registeredUser.volunteerId,
-      }
-    }
-
-    // If logging in with volunteer credentials or volunteer email, return demoVolunteerUser
-    if (trimmed.includes('volunteer') || trimmed === demoVolunteerUser.email.toLowerCase()) {
-      return {
-        ...demoVolunteerUser,
-        email: email.trim(),
-      }
-    }
-    // Return a copy of demo user with provided email
-    return {
-      ...demoUser,
-      email: email.trim(),
-    }
+  const user = await realApi.login(email, password)
+  return {
+    ...user,
+    name: user?.fullName || user?.name || '',
   }
-
-  const response = await fetch('/api/auth/login', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({ email: email.trim(), password }),
-  })
-
-  if (!response.ok) {
-    let errorMsg = `Login failed: ${response.statusText}`
-    try {
-      const errorData = await response.json()
-      if (errorData?.error) errorMsg = errorData.error
-      else if (errorData?.message) errorMsg = errorData.message
-    } catch {
-      // Use fallback errorMsg
-    }
-    throw new Error(errorMsg)
-  }
-
-  return response.json()
 }
 
 export async function registerVolunteer({ fullName, email, password }) {
-  if (USE_MOCKS) {
-    await new Promise((resolve) => setTimeout(resolve, 350))
-
-    const cleanEmail = (email || '').trim().toLowerCase()
-    const cleanName = (fullName || '').trim()
-
-    const domain = `@${ALLOWED_EMAIL_DOMAIN.toLowerCase()}`
-    if (!cleanEmail.endsWith(domain)) {
-      const err = new Error('Sign-up is limited to college email addresses')
-      err.status = 400
-      throw err
-    }
-
-    // Check against demo accounts
-    if (
-      cleanEmail === demoUser.email.toLowerCase() ||
-      cleanEmail === demoVolunteerUser.email.toLowerCase()
-    ) {
-      const err = new Error('Email already registered')
-      err.status = 409
-      throw err
-    }
-
-    // Check against stored mock registered volunteers
-    const registered = getMockRegisteredVolunteers()
-    const exists = registered.some((u) => u.email.toLowerCase() === cleanEmail)
-    if (exists) {
-      const err = new Error('Email already registered')
-      err.status = 409
-      throw err
-    }
-
-    const newUser = {
-      id: `usr-vol-${Date.now()}`,
-      name: cleanName,
-      email: cleanEmail,
-      role: 'volunteer',
-      displayRole: 'Student Volunteer',
-      volunteerId: `vol-${Date.now()}`,
-    }
-
-    // Save to versioned mock storage (WITHOUT password)
-    registered.push({
-      id: newUser.id,
-      name: newUser.name,
-      email: newUser.email,
-      role: newUser.role,
-      volunteerId: newUser.volunteerId,
-      createdAt: new Date().toISOString(),
-    })
-    saveMockRegisteredVolunteers(registered)
-
-    return newUser
+  const user = await realApi.register(fullName, email, password)
+  return {
+    ...user,
+    name: user?.fullName || user?.name || '',
   }
-
-  const response = await fetch('/api/auth/register', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-Requested-With': 'EvenTra',
-    },
-    body: JSON.stringify({
-      fullName: (fullName || '').trim(),
-      email: (email || '').trim(),
-      password,
-    }),
-  })
-
-  if (!response.ok) {
-    let errorMsg = `Registration failed: ${response.statusText}`
-    try {
-      const errorData = await response.json()
-      if (errorData?.error) errorMsg = errorData.error
-      else if (errorData?.message) errorMsg = errorData.message
-    } catch {
-      // Use fallback errorMsg
-    }
-    const err = new Error(errorMsg)
-    err.status = response.status
-    throw err
-  }
-
-  return response.json()
 }
 
 export async function getEvents() {
-  if (USE_MOCKS) {
-    // Simulate brief network delay
-    await new Promise((resolve) => setTimeout(resolve, 200))
-    return [...mockEvents]
-  }
-
-  const response = await fetch('/api/events')
-  if (!response.ok) {
-    throw new Error(`Failed to fetch events: ${response.statusText}`)
-  }
-  return response.json()
+  return realApi.getEvents()
 }
 
 export async function createEvent(eventData) {
-  if (USE_MOCKS) {
-    await new Promise((resolve) => setTimeout(resolve, 300))
-    const newEvent = {
-      id: `evt-${Date.now()}`,
-      ...eventData,
-      status: eventData.status || 'draft',
-    }
-    mockEvents.unshift(newEvent)
-    return newEvent
-  }
-
-  const response = await fetch('/api/events', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(eventData),
-  })
-  if (!response.ok) {
-    throw new Error(`Failed to create event: ${response.statusText}`)
-  }
-  return response.json()
+  return realApi.createEvent(eventData)
 }
 
 export async function updateEvent(id, eventData) {
-  if (USE_MOCKS) {
-    await new Promise((resolve) => setTimeout(resolve, 250))
-    const index = mockEvents.findIndex((e) => e.id === id)
-    if (index === -1) {
-      throw new Error(`Event with ID ${id} not found`)
-    }
-    const updated = {
-      ...mockEvents[index],
-      ...eventData,
-      id: mockEvents[index].id,
-    }
-    mockEvents[index] = updated
-    return updated
-  }
-
-  const response = await fetch(`/api/events/${encodeURIComponent(id)}`, {
-    method: 'PUT',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(eventData),
-  })
-  if (!response.ok) {
-    throw new Error(`Failed to update event: ${response.statusText}`)
-  }
-  return response.json()
+  return realApi.updateEvent(id, eventData)
 }
 
 export async function deleteEvent(id) {
-  if (USE_MOCKS) {
-    await new Promise((resolve) => setTimeout(resolve, 200))
-    const index = mockEvents.findIndex((e) => e.id === id)
-    if (index === -1) {
-      throw new Error(`Event with ID ${id} not found`)
-    }
-    mockEvents.splice(index, 1)
-    return { success: true, id }
-  }
-
-  const response = await fetch(`/api/events/${encodeURIComponent(id)}`, {
-    method: 'DELETE',
-  })
-  if (!response.ok) {
-    throw new Error(`Failed to delete event: ${response.statusText}`)
-  }
-  return response.json()
+  return realApi.deleteEvent(id)
 }
 
 export async function getTasks(eventId) {
@@ -503,46 +306,11 @@ export async function getVolunteerHistory(id) {
 // --- Registration Form & Volunteer Registration API ---
 
 export async function getRegistrationForm(eventId) {
-  if (USE_MOCKS) {
-    await new Promise((resolve) => setTimeout(resolve, 200))
-    if (!eventId) return null
-    let form = mockRegistrationFormsStore.find((f) => f.eventId === eventId)
-    if (!form) {
-      // Find event tasks to prefill offered skills
-      const eventTasks = mockTasksStore.filter((t) => t.eventId === eventId)
-      const skillSet = new Set()
-      eventTasks.forEach((t) => {
-        ;(t.mandatorySkills || []).forEach((s) => skillSet.add(s))
-        ;(t.preferredSkills || []).forEach((s) => skillSet.add(s))
-      })
-
-      form = {
-        eventId,
-        status: 'draft',
-        opensAt: '',
-        closesAt: '',
-        maxResponses: null,
-        offeredSkills: Array.from(skillSet),
-        extraQuestions: [],
-        responseCount: mockVolunteersStore.filter((v) => v.eventId === eventId).length,
-      }
-      mockRegistrationFormsStore.push(form)
-      saveRegistrationForms(mockRegistrationFormsStore)
-    }
-    // Always sync responseCount with actual volunteers
-    form.responseCount = mockVolunteersStore.filter((v) => v.eventId === eventId).length
-    return JSON.parse(JSON.stringify(form))
-  }
-
-  const response = await fetch(`/api/events/${encodeURIComponent(eventId)}/registration-form`)
-  if (!response.ok) {
-    if (response.status === 404) return null
-    throw new Error(`Failed to fetch registration form: ${response.statusText}`)
-  }
-  return response.json()
+  return realApi.getRegistrationForm(eventId)
 }
 
 export async function saveRegistrationForm(eventId, data) {
+  return realApi.saveRegistrationForm(eventId, data)
   if (USE_MOCKS) {
     await new Promise((resolve) => setTimeout(resolve, 250))
     if (!eventId) throw new Error('Event ID is required')
@@ -597,99 +365,15 @@ export async function saveRegistrationForm(eventId, data) {
 }
 
 export async function openRegistration(eventId) {
-  if (USE_MOCKS) {
-    await new Promise((resolve) => setTimeout(resolve, 200))
-    const plan = mockPlansStore.find((p) => p.eventId === eventId)
-    if (plan && plan.status === 'published') {
-      throw new Error('Registration cannot be opened after the assignment plan has been published.')
-    }
-
-    let form = mockRegistrationFormsStore.find((f) => f.eventId === eventId)
-    if (!form) {
-      form = await getRegistrationForm(eventId)
-    }
-
-    if (form.status === 'open') {
-      throw new Error('Registration is already open.')
-    }
-
-    form.status = 'open'
-    form.responseCount = mockVolunteersStore.filter((v) => v.eventId === eventId).length
-    saveRegistrationForms(mockRegistrationFormsStore)
-    return JSON.parse(JSON.stringify(form))
-  }
-
-  const response = await fetch(`/api/events/${encodeURIComponent(eventId)}/registration-form/open`, {
-    method: 'POST',
-  })
-  if (!response.ok) {
-    throw new Error(`Failed to open registration: ${response.statusText}`)
-  }
-  return response.json()
+  return realApi.openRegistration(eventId)
 }
 
 export async function closeRegistration(eventId) {
-  if (USE_MOCKS) {
-    await new Promise((resolve) => setTimeout(resolve, 200))
-    let form = mockRegistrationFormsStore.find((f) => f.eventId === eventId)
-    if (!form) {
-      form = await getRegistrationForm(eventId)
-    }
-
-    if (form.status !== 'open') {
-      throw new Error('Registration is not currently open.')
-    }
-
-    form.status = 'closed'
-    form.responseCount = mockVolunteersStore.filter((v) => v.eventId === eventId).length
-    saveRegistrationForms(mockRegistrationFormsStore)
-    return JSON.parse(JSON.stringify(form))
-  }
-
-  const response = await fetch(`/api/events/${encodeURIComponent(eventId)}/registration-form/close`, {
-    method: 'POST',
-  })
-  if (!response.ok) {
-    throw new Error(`Failed to close registration: ${response.statusText}`)
-  }
-  return response.json()
+  return realApi.closeRegistration(eventId)
 }
 
 export async function getAvailableEvents() {
-  if (USE_MOCKS) {
-    await new Promise((resolve) => setTimeout(resolve, 200))
-    // Return list of events that have registration forms configured, along with form info
-    const currentUserId = getLoggedInUser()?.id
-    const currentVolunteer = getLoggedInVolunteer()
-
-    const results = []
-    for (const evt of mockEvents) {
-      let form = mockRegistrationFormsStore.find((f) => f.eventId === evt.id)
-      if (!form) continue
-
-      // Check if logged-in user is registered for this event
-      const existingVol = mockVolunteersStore.find(
-        (v) => v.eventId === evt.id && (v.userId === currentUserId || (currentVolunteer && v.email?.toLowerCase() === currentVolunteer.email?.toLowerCase()))
-      )
-
-      form.responseCount = mockVolunteersStore.filter((v) => v.eventId === evt.id).length
-
-      results.push({
-        event: { ...evt },
-        form: { ...form },
-        isRegistered: Boolean(existingVol),
-        registeredVolunteerId: existingVol?.id || null,
-      })
-    }
-    saveRegistrationForms(mockRegistrationFormsStore)
-    return JSON.parse(JSON.stringify(results))
-  }
-
-  const response = await fetch('/api/volunteers/available-events')
-  if (!response.ok) {
-    throw new Error(`Failed to fetch available events: ${response.statusText}`)
-  }
-  return response.json()
+  return realApi.getVolunteerEvents()
 }
 
 export async function getRegistrationView(eventId) {

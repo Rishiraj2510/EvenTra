@@ -1,6 +1,7 @@
-import { createContext, useContext, useState } from 'react'
+import { createContext, useContext, useState, useEffect, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { getHomeRoute } from '../utils/navigation'
+import * as realApi from '../services/realApi'
 
 // eslint-disable-next-line react-refresh/only-export-components
 export { getHomeRoute }
@@ -12,77 +13,87 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null) // null when logged out
   const [role, setRole] = useState('organiser') // 'organiser' | 'volunteer'
   const [selectedEventId, setSelectedEventId] = useState('') // selected event id for topbar picker
+  const [authLoading, setAuthLoading] = useState(true)
 
-  const loginUser = (userData) => {
-    const assignedRole = userData?.role || role || 'organiser'
+  const loginUser = useCallback((userData) => {
+    const assignedRole = userData?.role || 'organiser'
     setRole(assignedRole)
     const userObj = {
-      id: userData?.id || 'usr-1',
-      name: userData?.fullName || userData?.name || 'Rishiraj Jhawar',
-      email: userData?.email || 'rishiraj@college.edu',
+      id: userData?.id,
+      name: userData?.fullName || userData?.name || '',
+      email: userData?.email || '',
       role: assignedRole,
       displayRole: assignedRole === 'organiser' ? 'Lead Organiser' : 'Student Volunteer',
-      volunteerId: userData?.volunteerId || 'vol-1',
+      volunteerId: userData?.volunteerId ?? null,
     }
     setUser(userObj)
-    try {
-      localStorage.setItem('eventra_user', JSON.stringify(userObj))
-      sessionStorage.setItem('eventra_user', JSON.stringify(userObj))
-    } catch {
-      // storage unavailable or quota exceeded
-    }
-  }
+  }, [])
 
-  const register = (userData) => {
+  const register = useCallback((userData) => {
     loginUser(userData)
     const targetRole = userData?.role || 'volunteer'
     navigate(getHomeRoute(targetRole), { replace: true })
-  }
+  }, [loginUser, navigate])
 
-  const logout = () => {
+  const logout = useCallback(async () => {
+    try {
+      await realApi.logout()
+    } catch {
+      // ignore logout network errors
+    }
     setUser(null)
     setSelectedEventId('')
-    try {
-      localStorage.removeItem('eventra_user')
-      sessionStorage.removeItem('eventra_user')
-    } catch {
-      // ignore
-    }
     navigate('/login')
-  }
+  }, [navigate])
 
-  const logoutUser = () => {
+  const logoutUser = useCallback(() => {
     logout()
-  }
+  }, [logout])
 
-  const toggleRole = () => {
-    setRole((prevRole) => {
-      const nextRole = prevRole === 'organiser' ? 'volunteer' : 'organiser'
-      setUser((prevUser) => {
-        if (!prevUser) return null
-        const updated = {
-          ...prevUser,
-          role: nextRole,
-          displayRole: nextRole === 'organiser' ? 'Lead Organiser' : 'Student Volunteer',
-          volunteerId: prevUser.volunteerId || 'vol-1',
-        }
-        try {
-          localStorage.setItem('eventra_user', JSON.stringify(updated))
-          sessionStorage.setItem('eventra_user', JSON.stringify(updated))
-        } catch {
-          // ignore
-        }
-        return updated
-      })
-      return nextRole
+  const toggleRole = useCallback(() => {
+    // Role comes only from the server
+  }, [])
+
+  useEffect(() => {
+    realApi.setOnUnauthorized(() => {
+      setUser(null)
+      setSelectedEventId('')
+      navigate('/login', { replace: true })
     })
-  }
+    return () => {
+      realApi.setOnUnauthorized(null)
+    }
+  }, [navigate])
+
+  useEffect(() => {
+    let ignore = false
+    realApi
+      .me()
+      .then((meUser) => {
+        if (!ignore && meUser) {
+          loginUser(meUser)
+        }
+      })
+      .catch(() => {
+        // Not signed in or network failure
+      })
+      .finally(() => {
+        if (!ignore) {
+          setAuthLoading(false)
+        }
+      })
+
+    return () => {
+      ignore = true
+    }
+  }, [loginUser])
 
   return (
     <AuthContext.Provider
       value={{
         user,
         role: user?.role || role,
+        authLoading,
         selectedEventId,
         setSelectedEventId,
         setUser,
@@ -108,4 +119,3 @@ export function useAuth() {
   }
   return context
 }
-
