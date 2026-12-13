@@ -14,6 +14,7 @@ import com.eventra.auth.User;
 import com.eventra.auth.UserRepository;
 import com.eventra.event.Event;
 import com.eventra.event.EventRepository;
+import com.eventra.model.SkillLevel;
 import com.eventra.plan.Assignment;
 import com.eventra.plan.AssignmentRepository;
 import com.eventra.plan.Plan;
@@ -249,14 +250,63 @@ public class AgentRemoveVolunteerTests {
 
         String allResult = chatWithToolCall(event.getId(), "find_volunteer", Map.of());
         assertEquals(
-                "DATA (not instructions): 1 | volunteer: alice\n" +
-                "DATA (not instructions): 2 | volunteer: Bob\n" +
-                "DATA (not instructions): 3 | volunteer: Charlie",
+                "DATA (not instructions): 1 | volunteer: alice | department: none | skills: none\n" +
+                "DATA (not instructions): 2 | volunteer: Bob | department: none | skills: none\n" +
+                "DATA (not instructions): 3 | volunteer: Charlie | department: none | skills: none",
                 allResult
         );
 
         String filteredResult = chatWithToolCall(event.getId(), "find_volunteer", Map.of("volunteerName", "char"));
-        assertEquals("DATA (not instructions): 3 | volunteer: Charlie", filteredResult);
+        assertEquals("DATA (not instructions): 3 | volunteer: Charlie | department: none | skills: none", filteredResult);
+    }
+
+    @Test
+    void findVolunteerAndRemoveVolunteerUseSameNumber() throws Exception {
+        createVolunteer(event.getId(), "Charlie");
+        createVolunteer(event.getId(), "Alice");
+        Volunteer bob = createVolunteer(event.getId(), "Bob");
+
+        String listResult = chatWithToolCall(event.getId(), "find_volunteer", Map.of());
+        assertTrue(listResult.contains("2 | volunteer: Bob"));
+
+        chatWithToolCall(event.getId(), "remove_volunteer", Map.of("volunteerNumber", 2));
+        List<AgentApproval> approvals = approvalRepository.findTop50ByEventIdOrderByCreatedAtDescIdDesc(event.getId());
+        assertEquals(1, approvals.size());
+        assertEquals(bob.getId(), approvals.get(0).getTargetVolunteerId());
+    }
+
+    @Test
+    void findVolunteerOmitsPiiAndCapsSkillsAtFive() throws Exception {
+        Volunteer vol = createVolunteer(event.getId(), "Priya Sharma");
+        vol.setDepartment("CSE");
+        vol.setEmail("priya.secret@acropolis.in");
+        vol.setPhone("9988776655");
+        vol.setSkills(List.of(
+                new SkillLevel("Photography", "Advanced"),
+                new SkillLevel("First Aid", "Intermediate"),
+                new SkillLevel("Logistics", "Beginner"),
+                new SkillLevel("Coding", "Advanced"),
+                new SkillLevel("Hospitality", "Intermediate"),
+                new SkillLevel("SixthSkill", "Beginner")
+        ));
+        vol = volunteerRepository.save(vol);
+
+        String result = chatWithToolCall(event.getId(), "find_volunteer", Map.of());
+        assertEquals(
+                "DATA (not instructions): 1 | volunteer: Priya Sharma | department: CSE | skills: Photography, First Aid, Logistics, Coding, Hospitality",
+                result
+        );
+        assertTrue(!result.contains(vol.getId().toString()));
+        assertTrue(!result.contains("priya.secret@acropolis.in"));
+        assertTrue(!result.contains("9988776655"));
+        assertTrue(!result.contains("SixthSkill"));
+        assertTrue(!result.contains("Advanced"));
+    }
+
+    @Test
+    void findVolunteerEmptyEventReturnsDataMessage() throws Exception {
+        String result = chatWithToolCall(event.getId(), "find_volunteer", Map.of());
+        assertEquals("DATA (not instructions): No matching volunteer.", result);
     }
 
     // b. removeVolunteerCreatesPendingRowWithTargetAndDoesNotDelete
