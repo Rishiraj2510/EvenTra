@@ -357,3 +357,67 @@ export async function getVolunteers(eventId) {
 export async function getDashboardSummary(eventId) {
   return request(`/api/events/${encodeURIComponent(eventId)}/dashboard`)
 }
+
+function toHHmm(value) {
+  if (typeof value !== 'string') return value
+  const trimmed = value.trim()
+  return trimmed.length >= 5 ? trimmed.slice(0, 5) : trimmed
+}
+
+function toTaskBasePayload(data) {
+  return {
+    title: data?.title,
+    description: data?.description ?? '',
+    date: data?.date,
+    startTime: toHHmm(data?.startTime),
+    endTime: toHHmm(data?.endTime),
+    headcount: data?.headcount !== undefined ? Number(data.headcount) : 1,
+    mandatorySkills: Array.isArray(data?.mandatorySkills) ? data.mandatorySkills : [],
+    preferredSkills: Array.isArray(data?.preferredSkills) ? data.preferredSkills : [],
+    critical: Boolean(data?.critical),
+    location: data?.location ?? '',
+  }
+}
+
+export async function getTasks(eventId) {
+  if (!eventId) return []
+  const data = await request(`/api/tasks?eventId=${encodeURIComponent(eventId)}`)
+  if (!Array.isArray(data)) return []
+  return data.map((t) => ({
+    ...t,
+    description: t?.description ?? '',
+    location: t?.location ?? '',
+    mandatorySkills: Array.isArray(t?.mandatorySkills) ? t.mandatorySkills : [],
+    preferredSkills: Array.isArray(t?.preferredSkills) ? t.preferredSkills : [],
+  }))
+}
+
+export async function createTask(taskData) {
+  return request('/api/tasks', {
+    method: 'POST',
+    body: JSON.stringify({
+      eventId: taskData?.eventId,
+      ...toTaskBasePayload(taskData),
+      status: taskData?.status || 'pending',
+    }),
+  })
+}
+
+export async function updateTask(id, taskData) {
+  if (!taskData?.status || !String(taskData.status).trim()) {
+    throw new Error('Task status is missing')
+  }
+  return request(`/api/tasks/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    body: JSON.stringify({
+      ...toTaskBasePayload(taskData),
+      status: String(taskData.status).trim(),
+    }),
+  })
+}
+
+export async function deleteTask(id) {
+  await request(`/api/tasks/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  })
+}

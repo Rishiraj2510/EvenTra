@@ -22,6 +22,7 @@ export default function TasksPage() {
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [editingTask, setEditingTask] = useState(null)
   const [deleteConfirmId, setDeleteConfirmId] = useState(null)
+  const [deleteError, setDeleteError] = useState('')
 
   // Search & Filter controls
   const [searchQuery, setSearchQuery] = useState('')
@@ -76,12 +77,13 @@ export default function TasksPage() {
   }
 
   const handleDeleteTask = async (id) => {
+    setDeleteError('')
     try {
       await deleteTask(id)
       setDeleteConfirmId(null)
       await reload()
     } catch (err) {
-      console.error('Failed to delete task:', err)
+      setDeleteError(err instanceof Error ? err.message : 'Failed to delete task')
     }
   }
 
@@ -409,10 +411,18 @@ export default function TasksPage() {
             <p className="font-body-md text-body-md text-on-surface-variant">
               Are you sure you want to remove this task? This action cannot be undone.
             </p>
+            {deleteError && (
+              <div className="bg-error-container text-on-error-container px-3 py-2 rounded-lg font-body-sm text-body-sm">
+                {deleteError}
+              </div>
+            )}
             <div className="flex items-center justify-end gap-space-sm mt-2">
               <button
                 type="button"
-                onClick={() => setDeleteConfirmId(null)}
+                onClick={() => {
+                  setDeleteConfirmId(null)
+                  setDeleteError('')
+                }}
                 className="px-space-md py-2 rounded-lg text-on-surface-variant hover:bg-surface-container-low font-label-md text-label-md cursor-pointer"
               >
                 Cancel
