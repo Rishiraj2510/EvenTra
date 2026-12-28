@@ -459,7 +459,12 @@ export async function getMyDuties(eventId) {
     const duties = Array.isArray(data)
       ? data.map((item) => {
           const endDt = item.date && item.endTime ? new Date(`${item.date}T${item.endTime}`) : null
-          const status = endDt && !Number.isNaN(endDt.getTime()) && endDt < now ? 'completed' : 'upcoming'
+          const isCompleted = item.status === 'completed'
+          const status = isCompleted
+            ? 'done'
+            : endDt && !Number.isNaN(endDt.getTime()) && endDt < now
+            ? 'overdue'
+            : 'upcoming'
           return {
             id: `${item.taskId}-${item.date}-${item.startTime}`,
             taskId: item.taskId,
@@ -467,7 +472,7 @@ export async function getMyDuties(eventId) {
             date: item.date,
             startTime: item.startTime,
             endTime: item.endTime,
-            location: '',
+            location: item.location ?? '',
             status,
           }
         })
