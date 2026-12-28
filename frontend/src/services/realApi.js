@@ -448,3 +448,35 @@ export async function publishPlan(eventId) {
   })
   return data ? { ...data, stale: Boolean(data.stale) } : data
 }
+
+export async function getMyDuties(eventId) {
+  if (!eventId) {
+    return { published: false, duties: [] }
+  }
+  try {
+    const data = await request(`/api/events/${encodeURIComponent(eventId)}/plan/mine`)
+    const now = new Date()
+    const duties = Array.isArray(data)
+      ? data.map((item) => {
+          const endDt = item.date && item.endTime ? new Date(`${item.date}T${item.endTime}`) : null
+          const status = endDt && !Number.isNaN(endDt.getTime()) && endDt < now ? 'completed' : 'upcoming'
+          return {
+            id: `${item.taskId}-${item.date}-${item.startTime}`,
+            taskId: item.taskId,
+            taskTitle: item.taskTitle,
+            date: item.date,
+            startTime: item.startTime,
+            endTime: item.endTime,
+            location: '',
+            status,
+          }
+        })
+      : []
+    return { published: true, duties }
+  } catch (err) {
+    if (err?.status === 404) {
+      return { published: false, duties: [] }
+    }
+    throw err
+  }
+}
