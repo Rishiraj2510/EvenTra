@@ -14,7 +14,9 @@ public record MyAssignmentResponse(
         @JsonFormat(pattern = "HH:mm")
         LocalTime startTime,
         @JsonFormat(pattern = "HH:mm")
-        LocalTime endTime
+        LocalTime endTime,
+        String status,
+        String location
 ) {
 }
 
