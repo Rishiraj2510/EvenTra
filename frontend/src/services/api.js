@@ -919,49 +919,7 @@ export async function saveSettings(settings) {
 }
 
 export async function getMyDuties(volunteerId, eventId) {
-  if (USE_MOCKS) {
-    await new Promise((resolve) => setTimeout(resolve, 200))
-    if (!volunteerId) return []
-
-    // Find plans: if eventId is provided, filter to that event; otherwise look across all plans
-    const matchingPlans = eventId
-      ? mockPlansStore.filter((p) => p.eventId === eventId)
-      : mockPlansStore
-
-    const duties = []
-    for (const p of matchingPlans) {
-      // Volunteers can only see duties from published plans
-      if (p.status !== 'published') {
-        continue
-      }
-      const myAssignments = (p.assignments || []).filter((a) => a.volunteerId === volunteerId)
-      for (const asg of myAssignments) {
-        const task = mockTasksStore.find((t) => t.id === asg.taskId)
-        duties.push({
-          id: asg.id,
-          taskId: asg.taskId,
-          eventId: p.eventId,
-          taskTitle: asg.taskTitle || task?.title || 'Assigned Task',
-          date: task?.date || '2025-03-15',
-          startTime: task?.startTime || '09:00',
-          endTime: task?.endTime || '13:00',
-          location: task?.location || 'Campus Center',
-          status: task?.status === 'done' || task?.status === 'completed' ? 'completed' : 'upcoming',
-        })
-      }
-    }
-
-    return duties
-  }
-
-  const queryParams = new URLSearchParams()
-  if (eventId) queryParams.set('eventId', eventId)
-  const qs = queryParams.toString() ? `?${queryParams.toString()}` : ''
-  const response = await fetch(`/api/volunteers/${encodeURIComponent(volunteerId)}/duties${qs}`)
-  if (!response.ok) {
-    throw new Error(`Failed to fetch duties: ${response.statusText}`)
-  }
-  return response.json()
+  return realApi.getMyDuties(arguments.length >= 2 ? eventId : volunteerId)
 }
 
 export async function getFeedback(eventId) {

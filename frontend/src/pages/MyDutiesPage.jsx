@@ -17,10 +17,12 @@ export default function MyDutiesPage() {
 
   // Fetch duties callback
   const fetchDutiesCallback = useCallback(() => {
-    return getMyDuties(volunteerId, selectedEventId)
-  }, [volunteerId, selectedEventId])
+    return getMyDuties(selectedEventId)
+  }, [selectedEventId])
 
-  const { data: duties, loading, error, reload } = useFetch(fetchDutiesCallback)
+  const { data: dutiesResult, loading, error, reload } = useFetch(fetchDutiesCallback)
+  const published = dutiesResult?.published ?? false
+  const duties = useMemo(() => dutiesResult?.duties ?? [], [dutiesResult])
 
   // Filter duties based on tab
   const filteredDuties = useMemo(() => {
@@ -323,7 +325,13 @@ export default function MyDutiesPage() {
                     <span className="material-symbols-outlined text-[32px]">event_busy</span>
                   </div>
                   <h2 className="font-headline-md text-headline-md text-on-surface font-semibold mb-space-xs">
-                    No duties assigned yet
+                    {!selectedEventId
+                      ? 'Select an event to see your duties'
+                      : !published
+                      ? 'Roster not published yet'
+                      : duties.length === 0
+                      ? 'No shifts assigned to you for this event'
+                      : 'No shifts match this filter'}
                   </h2>
                   <p className="font-body-md text-body-md text-on-surface-variant max-w-md mb-space-lg leading-relaxed">
                     When an organiser publishes the approved assignment plan for this event, your scheduled shifts will appear here.
