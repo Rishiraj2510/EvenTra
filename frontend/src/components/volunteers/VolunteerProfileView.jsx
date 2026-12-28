@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { DEPARTMENTS } from '../../constants/departments'
+import { PRESET_SKILLS } from '../../constants/presetSkills'
 import { Link } from 'react-router-dom'
 import { APP_NAME } from '../../config'
 import StarRating from '../common/StarRating'
@@ -67,6 +68,33 @@ export default function VolunteerProfileView({
     setNewSkillLevel('Beginner')
     setFormErrors({})
     setIsEditing(true)
+  }
+
+  const handleAddSkill = () => {
+    const trimmed = newSkillName.trim()
+    if (!trimmed) return
+    const exists = formData.skills.some((s) => s.name.toLowerCase() === trimmed.toLowerCase())
+    if (exists) return
+    setFormData((prev) => ({
+      ...prev,
+      skills: [...prev.skills, { name: trimmed, level: newSkillLevel }],
+    }))
+    setNewSkillName('')
+    setNewSkillLevel('Beginner')
+  }
+
+  const handleSkillLevelChange = (idx, level) => {
+    setFormData((prev) => ({
+      ...prev,
+      skills: prev.skills.map((s, i) => (i === idx ? { ...s, level } : s)),
+    }))
+  }
+
+  const handleRemoveSkill = (idx) => {
+    setFormData((prev) => ({
+      ...prev,
+      skills: prev.skills.filter((_, i) => i !== idx),
+    }))
   }
 
   const handleCancelEdit = () => {
@@ -429,11 +457,89 @@ export default function VolunteerProfileView({
                   </h3>
                 </div>
                 <span className="font-label-sm text-label-sm text-outline">
-                  {volunteer.skills?.length || 0} registered (read-only)
+                  {isEditing ? `${formData.skills.length} skills` : `${volunteer.skills?.length || 0} registered`}
                 </span>
               </div>
 
-              {volunteer.skills && volunteer.skills.length > 0 ? (
+              {isEditing ? (
+                <div className="flex flex-col gap-4">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <select
+                      aria-label="Choose from common skills"
+                      value=""
+                      onChange={(e) => {
+                        if (e.target.value) setNewSkillName(e.target.value)
+                      }}
+                      className="px-2.5 py-1.5 rounded-lg bg-surface-container-low border border-outline-variant/40 text-on-surface text-label-md focus:outline-none focus:ring-1 focus:ring-primary"
+                    >
+                      <option value="">Choose from common skills...</option>
+                      {PRESET_SKILLS.filter(
+                        (p) => !formData.skills.some((s) => s.name.toLowerCase() === p.toLowerCase())
+                      ).map((p) => (
+                        <option key={p} value={p}>{p}</option>
+                      ))}
+                    </select>
+                    <input
+                      type="text"
+                      value={newSkillName}
+                      onChange={(e) => setNewSkillName(e.target.value)}
+                      placeholder="Custom skill name"
+                      className="px-2.5 py-1.5 rounded-lg bg-surface-container-low border border-outline-variant/40 text-on-surface text-label-md focus:outline-none focus:ring-1 focus:ring-primary flex-1 min-w-[160px]"
+                    />
+                    <select
+                      value={newSkillLevel}
+                      onChange={(e) => setNewSkillLevel(e.target.value)}
+                      className="px-2.5 py-1.5 rounded-lg bg-surface-container-low border border-outline-variant/40 text-on-surface text-label-md focus:outline-none focus:ring-1 focus:ring-primary"
+                    >
+                      <option value="Beginner">Beginner</option>
+                      <option value="Intermediate">Intermediate</option>
+                      <option value="Advanced">Advanced</option>
+                    </select>
+                    <button
+                      type="button"
+                      onClick={handleAddSkill}
+                      className="px-3.5 py-1.5 rounded-lg bg-primary hover:bg-primary-container text-on-primary font-label-md text-label-md transition-colors cursor-pointer"
+                    >
+                      Add
+                    </button>
+                  </div>
+
+                  {formData.skills.length > 0 ? (
+                    <div className="flex flex-col gap-2">
+                      {formData.skills.map((skill, idx) => (
+                        <div
+                          key={idx}
+                          className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-surface-container-low border border-outline-variant/25"
+                        >
+                          <span className="font-label-md text-label-md text-on-surface font-medium">
+                            {skill.name}
+                          </span>
+                          <div className="flex items-center gap-2">
+                            <select
+                              value={skill.level}
+                              onChange={(e) => handleSkillLevelChange(idx, e.target.value)}
+                              className="px-2 py-1 rounded-lg bg-surface-container-lowest border border-outline-variant/40 text-on-surface text-label-sm focus:outline-none focus:ring-1 focus:ring-primary"
+                            >
+                              <option value="Beginner">Beginner</option>
+                              <option value="Intermediate">Intermediate</option>
+                              <option value="Advanced">Advanced</option>
+                            </select>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveSkill(idx)}
+                              className="px-2.5 py-1 rounded-lg text-error hover:bg-error-container/40 font-label-sm text-label-sm transition-colors cursor-pointer"
+                            >
+                              Remove
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="font-body-md text-body-md text-outline">No skills listed for this volunteer.</p>
+                  )}
+                </div>
+              ) : volunteer.skills && volunteer.skills.length > 0 ? (
                 <div className="flex flex-wrap gap-2.5">
                   {volunteer.skills.map((skill, idx) => (
                     <div
