@@ -351,7 +351,7 @@ export default function AssignmentPlanPage() {
                 <div className="mt-space-md flex flex-col">
                   <div className="flex items-baseline gap-space-sm">
                     <span className="font-headline-xl text-headline-xl text-on-surface font-bold tracking-tight">
-                      {status !== 'none' && plan?.summary?.averageFit ? `${plan.summary.averageFit}` : '--'}
+                      {status !== 'none' && plan?.summary?.averageFit ? `${Math.round(plan.summary.averageFit * 10) / 10}` : '--'}
                     </span>
                     <span className="font-label-sm text-label-sm text-outline">%</span>
                   </div>
@@ -463,6 +463,14 @@ export default function AssignmentPlanPage() {
               </div>
             </div>
 
+            {/* Stale Plan Banner */}
+            {plan?.stale && (
+              <div className="mb-space-lg rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-amber-900 font-body-md text-body-md flex items-center gap-2">
+                <span className="material-symbols-outlined text-[20px]">warning</span>
+                <span>Plan is stale, regenerate</span>
+              </div>
+            )}
+
             {/* Empty State Banner when status is none */}
             {status === 'none' && (
               <div className="bg-surface-container-lowest rounded-2xl p-space-xl lg:p-10 shadow-sm flex flex-col items-center text-center">
@@ -524,7 +532,11 @@ export default function AssignmentPlanPage() {
                                     {sg.taskTitle}
                                   </span>
                                   <span className="font-body-sm text-body-sm text-on-surface-variant mt-0.5">
-                                    Missing required skill: <strong className="text-on-surface">{sg.missingSkill}</strong>
+                                    {sg.missingSkill && sg.missingSkill.trim() ? (
+                                      <>Missing required skill: <strong className="text-on-surface">{sg.missingSkill}</strong></>
+                                    ) : (
+                                      'No volunteer available for this slot'
+                                    )}
                                   </span>
                                 </div>
                               </div>
@@ -557,6 +569,11 @@ export default function AssignmentPlanPage() {
                     </div>
 
                     {/* Table View */}
+                    {(!plan?.assignments || plan.assignments.length === 0) ? (
+                      <div className="p-space-xl text-center text-on-surface-variant font-body-md text-body-md">
+                        No assignments in this plan.
+                      </div>
+                    ) : (
                     <div className="overflow-x-auto">
                       <table className="w-full text-left border-collapse">
                         <thead>
@@ -606,7 +623,7 @@ export default function AssignmentPlanPage() {
                                 <td className="py-4 px-4">
                                   <div className="flex items-center gap-2.5 min-w-[130px]">
                                     <span className={`font-label-sm text-label-sm ${fitStyle.text} w-8`}>
-                                      {asg.fit}%
+                                      {Math.round(asg.fit * 10) / 10}%
                                     </span>
                                     <div className="w-20 bg-surface-container-low h-2 rounded-full overflow-hidden">
                                       <div
@@ -647,12 +664,13 @@ export default function AssignmentPlanPage() {
 
                                     {!isApproved && (
                                       <button
-                                        onClick={() => handleOpenSwapModal(asg)}
-                                        className="px-3 py-1.5 rounded-lg bg-surface-container-low hover:bg-surface-container text-on-surface font-label-sm text-label-sm transition-colors cursor-pointer flex items-center gap-1"
+                                        disabled
+                                        title="Not available yet"
+                                        className="px-3 py-1.5 rounded-lg bg-surface-container-low text-outline font-label-sm text-label-sm flex items-center gap-1 opacity-50 cursor-not-allowed"
                                         type="button"
                                       >
                                         <span className="material-symbols-outlined text-[16px]">swap_horiz</span>
-                                        <span>Swap</span>
+                                        <span>Swap (Not available yet)</span>
                                       </button>
                                     )}
                                   </div>
@@ -663,6 +681,7 @@ export default function AssignmentPlanPage() {
                         </tbody>
                       </table>
                     </div>
+                    )}
                   </div>
                 </div>
 
@@ -713,7 +732,7 @@ export default function AssignmentPlanPage() {
                           Total Fit Score
                         </span>
                         <span className={`font-headline-sm text-headline-sm ${getFitScoreTheme(selectedAssignmentForDrawer.fit).text}`}>
-                          {selectedAssignmentForDrawer.fit}%
+                          {Math.round(selectedAssignmentForDrawer.fit * 10) / 10}%
                         </span>
                       </div>
 

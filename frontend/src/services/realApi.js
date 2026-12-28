@@ -421,3 +421,30 @@ export async function deleteTask(id) {
     method: 'DELETE',
   })
 }
+
+export async function getPlan(eventId) {
+  if (!eventId) return null
+  const data = await request(`/api/events/${encodeURIComponent(eventId)}/plan`)
+  return data ? { ...data, stale: Boolean(data.stale) } : data
+}
+
+export async function runSolver(eventId) {
+  const data = await request(`/api/events/${encodeURIComponent(eventId)}/plan/generate`, {
+    method: 'POST',
+  })
+  return data ? { ...data, stale: Boolean(data.stale) } : data
+}
+
+export async function approvePlan(eventId) {
+  const data = await request(`/api/events/${encodeURIComponent(eventId)}/plan/approve`, {
+    method: 'POST',
+  })
+  return data ? { ...data, stale: Boolean(data.stale) } : data
+}
+
+export async function publishPlan(eventId) {
+  const data = await request(`/api/events/${encodeURIComponent(eventId)}/plan/publish`, {
+    method: 'POST',
+  })
+  return data ? { ...data, stale: Boolean(data.stale) } : data
+}
