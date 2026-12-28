@@ -512,58 +512,8 @@ function getOrdinal(n) {
 }
 
 
-export async function updateCertificateTemplate(eventId, template) {
-  if (USE_MOCKS) {
-    await new Promise((resolve) => setTimeout(resolve, 250))
-    const index = mockEvents.findIndex((e) => e.id === eventId)
-    if (index === -1) {
-      throw new Error(`Event with ID ${eventId} not found`)
-    }
-    const updated = {
-      ...mockEvents[index],
-      certificateTemplate: {
-        type: template.type || 'builtin',
-        templateId: template.templateId || 'classic',
-        backgroundImage: template.backgroundImage || '',
-        namePosition: template.namePosition || 'center',
-        textColor: template.textColor || 'dark',
-      },
-    }
-    mockEvents[index] = updated
-    return updated
-  }
-
-  // With USE_MOCKS = false, PUT /api/events/{id}/certificate-template
-  // If template has a custom image as File/Blob, send multipart/form-data
-  let body
-  const headers = {}
-  if (template.imageFile instanceof File || template.imageFile instanceof Blob) {
-    body = new FormData()
-    body.append('type', template.type)
-    body.append('templateId', template.templateId || '')
-    body.append('namePosition', template.namePosition || 'center')
-    body.append('textColor', template.textColor || 'dark')
-    body.append('image', template.imageFile)
-  } else {
-    headers['Content-Type'] = 'application/json'
-    body = JSON.stringify({
-      type: template.type,
-      templateId: template.templateId,
-      backgroundImage: template.backgroundImage,
-      namePosition: template.namePosition,
-      textColor: template.textColor,
-    })
-  }
-
-  const response = await fetch(`/api/events/${encodeURIComponent(eventId)}/certificate-template`, {
-    method: 'PUT',
-    headers,
-    body,
-  })
-  if (!response.ok) {
-    throw new Error(`Failed to update certificate template: ${response.statusText}`)
-  }
-  return response.json()
+export async function updateCertificateTemplate(event, template) {
+  return realApi.updateCertificateTemplate(event, template)
 }
 
 export async function getDashboardSummary(eventId) {

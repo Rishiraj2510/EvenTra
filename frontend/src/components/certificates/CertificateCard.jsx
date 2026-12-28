@@ -93,61 +93,73 @@ export default function CertificateCard({
   // -------------------------------------------------------------
   const templateId = t.templateId || 'classic'
 
+  const isLight = t.textColor === 'light'
+  const posJustify =
+    t.namePosition === 'upper'
+      ? 'justify-start pt-4'
+      : t.namePosition === 'lower'
+      ? 'justify-end pb-4'
+      : 'justify-center'
+
   // 1. MODERN TEMPLATE
   if (templateId === 'modern') {
     return (
       <div
-        className="w-full bg-surface-container-lowest rounded-xl border border-outline-variant/30 shadow-sm p-6 sm:p-10 relative flex flex-col justify-between overflow-hidden text-left"
+        className={`w-full aspect-[1.414/1] rounded-xl border shadow-sm p-6 sm:p-8 relative flex flex-col justify-between overflow-hidden text-left ${
+          isLight
+            ? 'bg-slate-900 border-slate-700 text-white'
+            : 'bg-surface-container-lowest border-outline-variant/30 text-on-surface'
+        }`}
         style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }}
       >
         {/* Modern Bold Top Geometric Bar */}
         <div className="absolute top-0 left-0 right-0 h-2 bg-primary" />
 
-        <div className="flex items-start justify-between gap-4 mb-6 z-10">
+        <div className="flex items-start justify-between gap-4 z-10">
           <div>
             <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-primary-container text-on-primary text-[10px] font-bold uppercase tracking-wider mb-2">
               <span className="material-symbols-outlined text-[13px]">verified</span>
               <span>Accreditation Certificate</span>
             </div>
-            <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-on-surface uppercase">
+            <h2 className={`text-xl sm:text-2xl font-bold tracking-tight uppercase ${isLight ? 'text-white' : 'text-on-surface'}`}>
               Certificate of Participation
             </h2>
           </div>
-          <div className="w-10 h-10 rounded-lg bg-surface-container-low flex items-center justify-center text-primary font-bold text-lg">
+          <div className={`w-10 h-10 rounded-lg flex items-center justify-center font-bold text-lg ${isLight ? 'bg-slate-800 text-sky-300' : 'bg-surface-container-low text-primary'}`}>
             E
           </div>
         </div>
 
-        <div className="py-4 z-10">
-          <p className="text-xs text-outline uppercase tracking-wider mb-1 font-semibold">
+        <div className={`flex-1 flex flex-col ${posJustify} py-2 z-10`}>
+          <p className={`text-xs uppercase tracking-wider mb-1 font-semibold ${isLight ? 'text-slate-300' : 'text-outline'}`}>
             Awarded to
           </p>
-          <div className="text-2xl sm:text-3xl font-bold text-primary tracking-tight truncate mb-3">
+          <div className={`text-2xl sm:text-3xl font-bold tracking-tight truncate mb-3 ${isLight ? 'text-sky-300' : 'text-primary'}`}>
             {volunteerName}
           </div>
-          <p className="text-sm text-on-surface-variant max-w-lg leading-relaxed">
+          <p className={`text-sm max-w-lg leading-relaxed ${isLight ? 'text-slate-200' : 'text-on-surface-variant'}`}>
             In formal recognition of outstanding performance, active duty attendance, and technical logistics execution at{' '}
-            <span className="font-semibold text-on-surface">{eventName}</span>.
+            <span className={`font-semibold ${isLight ? 'text-white' : 'text-on-surface'}`}>{eventName}</span>.
           </p>
         </div>
 
-        <div className="pt-6 border-t border-outline-variant/20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 z-10">
-          <div className="flex items-center gap-6 text-xs text-outline font-label-md">
+        <div className={`pt-4 border-t flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 z-10 ${isLight ? 'border-slate-700' : 'border-outline-variant/20'}`}>
+          <div className={`flex items-center gap-6 text-xs font-label-md ${isLight ? 'text-slate-300' : 'text-outline'}`}>
             <div>
-              <span className="block text-[10px] uppercase text-outline">Issue Date</span>
-              <span className="font-semibold text-on-surface">{date}</span>
+              <span className={`block text-[10px] uppercase ${isLight ? 'text-slate-400' : 'text-outline'}`}>Issue Date</span>
+              <span className={`font-semibold ${isLight ? 'text-white' : 'text-on-surface'}`}>{date}</span>
             </div>
-            <div className="w-px h-6 bg-outline-variant/30" />
+            <div className={`w-px h-6 ${isLight ? 'bg-slate-700' : 'bg-outline-variant/30'}`} />
             <div>
-              <span className="block text-[10px] uppercase text-outline">Verified Hours</span>
-              <span className="font-semibold text-on-surface font-mono">{hours} hrs</span>
+              <span className={`block text-[10px] uppercase ${isLight ? 'text-slate-400' : 'text-outline'}`}>Verified Hours</span>
+              <span className={`font-semibold font-mono ${isLight ? 'text-white' : 'text-on-surface'}`}>{hours} hrs</span>
             </div>
           </div>
 
           <div className="flex flex-col items-start sm:items-end text-xs">
-            <div className="w-40 border-b border-outline-variant/60 mb-1" />
-            <span className="font-medium text-on-surface">{APP_NAME} Operations Director</span>
-            <span className="text-[10px] text-outline">Verified Digital Credential</span>
+            <div className={`w-40 border-b mb-1 ${isLight ? 'border-slate-600' : 'border-outline-variant/60'}`} />
+            <span className={`font-medium ${isLight ? 'text-white' : 'text-on-surface'}`}>{APP_NAME} Operations Director</span>
+            <span className={`text-[10px] ${isLight ? 'text-slate-400' : 'text-outline'}`}>Verified Digital Credential</span>
           </div>
         </div>
       </div>
@@ -158,41 +170,45 @@ export default function CertificateCard({
   if (templateId === 'minimal') {
     return (
       <div
-        className="w-full bg-surface-container-lowest rounded-xl border border-outline-variant/30 shadow-sm p-8 sm:p-12 relative flex flex-col items-center text-center justify-between"
+        className={`w-full aspect-[1.414/1] rounded-xl border shadow-sm p-6 sm:p-10 relative flex flex-col items-center text-center justify-between overflow-hidden ${
+          isLight
+            ? 'bg-slate-900 border-slate-700 text-white'
+            : 'bg-surface-container-lowest border-outline-variant/30 text-on-surface'
+        }`}
         style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }}
       >
-        <div className="flex flex-col items-center gap-2 mb-6">
-          <span className="text-[11px] font-mono uppercase tracking-widest text-outline">
+        <div className="flex flex-col items-center gap-2">
+          <span className={`text-[11px] font-mono uppercase tracking-widest ${isLight ? 'text-slate-400' : 'text-outline'}`}>
             Credential · Reference #EVT-CERT
           </span>
-          <h2 className="text-lg sm:text-xl font-medium tracking-wide text-on-surface uppercase">
+          <h2 className={`text-lg sm:text-xl font-medium tracking-wide uppercase ${isLight ? 'text-white' : 'text-on-surface'}`}>
             Certificate of Service
           </h2>
         </div>
 
-        <div className="my-6 max-w-lg">
-          <p className="text-xs text-outline italic mb-3">Presented to</p>
-          <div className="text-2xl sm:text-3xl font-serif text-on-surface font-semibold tracking-normal mb-4">
+        <div className={`flex-1 flex flex-col items-center ${posJustify} max-w-lg`}>
+          <p className={`text-xs italic mb-3 ${isLight ? 'text-slate-300' : 'text-outline'}`}>Presented to</p>
+          <div className={`text-2xl sm:text-3xl font-serif font-semibold tracking-normal mb-4 ${isLight ? 'text-white' : 'text-on-surface'}`}>
             {volunteerName}
           </div>
-          <p className="text-xs sm:text-sm text-on-surface-variant leading-relaxed">
+          <p className={`text-xs sm:text-sm leading-relaxed ${isLight ? 'text-slate-200' : 'text-on-surface-variant'}`}>
             For operational participation and voluntary contributions during{' '}
-            <span className="font-medium text-on-surface">{eventName}</span>.
+            <span className={`font-medium ${isLight ? 'text-white' : 'text-on-surface'}`}>{eventName}</span>.
           </p>
         </div>
 
-        <div className="w-full max-w-md pt-6 border-t border-outline-variant/30 flex items-center justify-between text-xs text-outline font-mono">
+        <div className={`w-full max-w-md pt-4 border-t flex items-center justify-between text-xs font-mono ${isLight ? 'border-slate-700 text-slate-300' : 'border-outline-variant/30 text-outline'}`}>
           <div>
             <span>DATE: </span>
-            <span className="text-on-surface font-semibold">{date}</span>
+            <span className={`font-semibold ${isLight ? 'text-white' : 'text-on-surface'}`}>{date}</span>
           </div>
           <div>
             <span>HOURS: </span>
-            <span className="text-on-surface font-semibold">{hours}</span>
+            <span className={`font-semibold ${isLight ? 'text-white' : 'text-on-surface'}`}>{hours}</span>
           </div>
           <div>
             <span>STATUS: </span>
-            <span className="text-primary font-semibold">VERIFIED</span>
+            <span className={`font-semibold ${isLight ? 'text-sky-300' : 'text-primary'}`}>VERIFIED</span>
           </div>
         </div>
       </div>
@@ -202,61 +218,71 @@ export default function CertificateCard({
   // 3. CLASSIC TEMPLATE (Default)
   return (
     <div
-      className="w-full bg-surface-container-lowest rounded-xl border-2 border-primary/20 shadow-sm p-8 sm:p-10 relative flex flex-col items-center text-center overflow-hidden"
+      className={`w-full aspect-[1.414/1] rounded-xl border-2 shadow-sm p-6 sm:p-8 relative flex flex-col items-center text-center justify-between overflow-hidden ${
+        isLight
+          ? 'bg-slate-900 border-slate-600 text-white'
+          : 'bg-surface-container-lowest border-primary/20 text-on-surface'
+      }`}
       style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }}
     >
       {/* Decorative Inner Line */}
-      <div className="absolute inset-2 border border-primary/10 rounded-lg pointer-events-none" />
+      <div className={`absolute inset-2 border rounded-lg pointer-events-none ${isLight ? 'border-slate-700' : 'border-primary/10'}`} />
 
-      {/* Top EvenTra Badge */}
-      <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 text-primary border border-primary/20 mb-space-md relative z-10">
-        <span className="material-symbols-outlined text-[14px]">layers</span>
-        <span className="font-label-sm text-label-sm uppercase font-bold tracking-wider">
-          {APP_NAME} Verified Credential
-        </span>
+      <div className="flex flex-col items-center relative z-10">
+        {/* Top EvenTra Badge */}
+        <div className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border mb-2 ${isLight ? 'bg-slate-800 text-sky-300 border-slate-600' : 'bg-primary/10 text-primary border-primary/20'}`}>
+          <span className="material-symbols-outlined text-[14px]">layers</span>
+          <span className="font-label-sm text-label-sm uppercase font-bold tracking-wider">
+            {APP_NAME} Verified Credential
+          </span>
+        </div>
+
+        <h2 className={`font-headline-lg text-headline-lg font-bold uppercase tracking-tight mb-1 ${isLight ? 'text-white' : 'text-on-surface'}`}>
+          Certificate of Participation
+        </h2>
+        <p className={`font-body-sm text-body-sm uppercase tracking-widest ${isLight ? 'text-slate-300' : 'text-outline'}`}>
+          This certificate is proudly presented to
+        </p>
       </div>
-
-      <h2 className="font-headline-lg text-headline-lg font-bold uppercase tracking-tight text-on-surface mb-space-xs relative z-10">
-        Certificate of Participation
-      </h2>
-      <p className="font-body-sm text-body-sm text-outline uppercase tracking-widest mb-space-lg relative z-10">
-        This certificate is proudly presented to
-      </p>
 
       {/* Volunteer Name */}
-      <div className="py-space-xs px-space-xl mb-space-md relative z-10">
-        <span className="font-headline-xl text-headline-xl italic text-primary font-semibold font-serif">
-          {volunteerName}
-        </span>
-        <div className="w-48 h-0.5 bg-primary/30 mx-auto mt-2" />
+      <div className={`flex-1 flex flex-col items-center ${posJustify} relative z-10`}>
+        <div className="py-1 px-4 mb-2">
+          <span className={`font-headline-xl text-headline-xl italic font-semibold font-serif ${isLight ? 'text-sky-300' : 'text-primary'}`}>
+            {volunteerName}
+          </span>
+          <div className={`w-48 h-0.5 mx-auto mt-1.5 ${isLight ? 'bg-sky-400/50' : 'bg-primary/30'}`} />
+        </div>
+
+        <p className={`font-body-md text-body-md max-w-md mb-0.5 ${isLight ? 'text-slate-200' : 'text-on-surface-variant'}`}>
+          For dedicated service and contributions to
+        </p>
+        <p className={`font-headline-sm text-headline-sm font-semibold ${isLight ? 'text-white' : 'text-on-surface'}`}>
+          {eventName}
+        </p>
       </div>
 
-      <p className="font-body-md text-body-md text-on-surface-variant max-w-md mb-space-xs relative z-10">
-        For dedicated service and contributions to
-      </p>
-      <p className="font-headline-sm text-headline-sm font-semibold text-on-surface mb-space-xl relative z-10">
-        {eventName}
-      </p>
-
-      {/* Metadata Row */}
-      <div className="grid grid-cols-2 gap-space-lg w-full max-w-md py-space-sm px-space-lg bg-surface-container-low rounded-lg border border-outline-variant/30 mb-space-xl text-body-sm relative z-10">
-        <div className="text-center">
-          <span className="text-outline block uppercase font-label-sm text-label-sm mb-0.5">Date</span>
-          <span className="font-semibold text-on-surface">{date}</span>
+      <div className="w-full max-w-md flex flex-col items-center gap-3 relative z-10">
+        {/* Metadata Row */}
+        <div className={`grid grid-cols-2 gap-space-lg w-full py-2 px-4 rounded-lg border text-body-sm ${isLight ? 'bg-slate-800 border-slate-700' : 'bg-surface-container-low border-outline-variant/30'}`}>
+          <div className="text-center">
+            <span className={`block uppercase font-label-sm text-label-sm mb-0.5 ${isLight ? 'text-slate-400' : 'text-outline'}`}>Date</span>
+            <span className={`font-semibold ${isLight ? 'text-white' : 'text-on-surface'}`}>{date}</span>
+          </div>
+          <div className={`text-center border-l ${isLight ? 'border-slate-700' : 'border-outline-variant/30'}`}>
+            <span className={`block uppercase font-label-sm text-label-sm mb-0.5 ${isLight ? 'text-slate-400' : 'text-outline'}`}>Hours verified</span>
+            <span className={`font-semibold font-mono ${isLight ? 'text-white' : 'text-on-surface'}`}>{hours} hrs</span>
+          </div>
         </div>
-        <div className="text-center border-l border-outline-variant/30">
-          <span className="text-outline block uppercase font-label-sm text-label-sm mb-0.5">Hours verified</span>
-          <span className="font-semibold text-on-surface font-mono">{hours} hrs</span>
-        </div>
-      </div>
 
-      {/* Signature Line */}
-      <div className="w-full max-w-md pt-space-xs flex flex-col items-center relative z-10">
-        <div className="w-56 border-b border-outline-variant mb-space-xs" />
-        <span className="font-label-sm text-label-sm text-on-surface font-medium">
-          Organiser Signature / {APP_NAME} Verification
-        </span>
-        <span className="font-body-sm text-body-sm text-outline mt-0.5">Official Accreditation</span>
+        {/* Signature Line */}
+        <div className="w-full flex flex-col items-center">
+          <div className={`w-56 border-b mb-1 ${isLight ? 'border-slate-600' : 'border-outline-variant'}`} />
+          <span className={`font-label-sm text-label-sm font-medium ${isLight ? 'text-white' : 'text-on-surface'}`}>
+            Organiser Signature / {APP_NAME} Verification
+          </span>
+          <span className={`font-body-sm text-body-sm mt-0.5 ${isLight ? 'text-slate-400' : 'text-outline'}`}>Official Accreditation</span>
+        </div>
       </div>
     </div>
   )
