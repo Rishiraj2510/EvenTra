@@ -939,6 +939,10 @@ function calculateTaskHours(startTime, endTime) {
   return diff > 0 ? Math.round(diff * 10) / 10 : 4
 }
 
+export async function uploadCertificate(eventId, volunteerId, file) {
+  return realApi.uploadCertificate(eventId, volunteerId, file)
+}
+
 export async function getCertificates(eventId) {
   if (USE_MOCKS) {
     await new Promise((resolve) => setTimeout(resolve, 200))
