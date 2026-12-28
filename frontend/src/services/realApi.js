@@ -12,7 +12,7 @@ export async function request(url, options = {}, { skipUnauthorizedCallback = fa
     headers['X-Requested-With'] = 'EvenTra'
   }
 
-  if (options.body !== undefined && options.body !== null) {
+  if (options.body !== undefined && options.body !== null && !(options.body instanceof FormData)) {
     headers['Content-Type'] = 'application/json'
   }
 
@@ -499,5 +499,14 @@ export async function saveFeedback(eventId, assignmentId, { rating, comment }) {
       rating: Number(rating),
       comment: comment ?? '',
     }),
+  })
+}
+
+export async function uploadCertificate(eventId, volunteerId, file) {
+  const formData = new FormData()
+  formData.append('file', file)
+  return request(`/api/events/${encodeURIComponent(eventId)}/certificates/${encodeURIComponent(volunteerId)}`, {
+    method: 'PUT',
+    body: formData,
   })
 }
