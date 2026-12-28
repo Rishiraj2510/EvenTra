@@ -131,7 +131,7 @@ export default function FeedbackPage() {
         },
       }))
 
-      await saveFeedback(assignmentId, {
+      await saveFeedback(selectedEventId, assignmentId, {
         rating: currentState.rating,
         comment: currentState.comment,
       })
