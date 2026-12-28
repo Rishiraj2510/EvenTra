@@ -1,19 +1,49 @@
-import { useState, useCallback, useMemo } from 'react'
+import { useState, useCallback, useMemo, useEffect } from 'react'
 import { Navigate } from 'react-router-dom'
 import { useAuth, getHomeRoute } from '../context/AuthContext'
 import { useEvent } from '../context/EventContext'
-import { getPlan, uploadCertificate } from '../services/api'
+import { getPlan, uploadCertificate, updateCertificateTemplate } from '../services/api'
 import { useFetch } from '../hooks/useFetch'
+import CertificateCard from '../components/certificates/CertificateCard'
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024
 const ALLOWED_TYPES = new Set(['application/pdf', 'image/png', 'image/jpeg'])
+const DEFAULT_TEMPLATE = {
+  type: 'builtin',
+  templateId: 'classic',
+  backgroundImage: '',
+  namePosition: 'center',
+  textColor: 'dark',
+}
 
 export default function CertificatesPage() {
   const { role } = useAuth()
-  const { selectedEventId, selectedEvent } = useEvent()
+  const { selectedEventId, selectedEvent, refreshEvents } = useEvent()
 
   const [selectedFiles, setSelectedFiles] = useState({})
   const [rowStatus, setRowStatus] = useState({})
+  const [templateDraft, setTemplateDraft] = useState(DEFAULT_TEMPLATE)
+  const [isSavingTemplate, setIsSavingTemplate] = useState(false)
+  const [templateError, setTemplateError] = useState('')
+  const [templateSaved, setTemplateSaved] = useState(false)
+
+  useEffect(() => {
+    const saved = selectedEvent?.certificateTemplate
+    setTemplateDraft({
+      type: 'builtin',
+      templateId: saved?.templateId || 'classic',
+      backgroundImage: '',
+      namePosition: saved?.namePosition || 'center',
+      textColor: saved?.textColor || 'dark',
+    })
+    setTemplateError('')
+    setTemplateSaved(false)
+  }, [
+    selectedEventId,
+    selectedEvent?.certificateTemplate?.templateId,
+    selectedEvent?.certificateTemplate?.namePosition,
+    selectedEvent?.certificateTemplate?.textColor,
+  ])
 
   const fetchPlanCallback = useCallback(() => {
     if (!selectedEventId) return Promise.resolve(null)
@@ -109,6 +139,25 @@ export default function CertificatesPage() {
     }
   }
 
+  const handleSaveTemplate = async () => {
+    if (!selectedEvent) {
+      setTemplateError('Event not loaded')
+      return
+    }
+    setIsSavingTemplate(true)
+    setTemplateError('')
+    setTemplateSaved(false)
+    try {
+      await updateCertificateTemplate(selectedEvent, templateDraft)
+      await refreshEvents()
+      setTemplateSaved(true)
+    } catch (err) {
+      setTemplateError(err instanceof Error ? err.message : 'Failed to save template')
+    } finally {
+      setIsSavingTemplate(false)
+    }
+  }
+
   return (
     <div className="flex flex-col w-full pb-20">
       <div className="p-margin-lg flex flex-col gap-space-xl max-w-[1360px] mx-auto w-full">
@@ -125,8 +174,116 @@ export default function CertificatesPage() {
         </div>
 
         <div className="rounded-xl bg-surface-container-low border border-outline-variant/20 px-4 py-3 text-on-surface-variant font-body-sm text-body-sm">
-          Template editing and bulk issue are not available yet. Uploaded status resets on reload.
+          Bulk issue is not available yet. Uploaded status resets on reload.
         </div>
+
+        {selectedEventId && (
+          <div className="bg-surface-container-lowest rounded-xl shadow-sm border border-outline-variant/20 p-space-xl flex flex-col gap-space-lg">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
+                  Certificate Template
+                </h2>
+                <p className="font-body-sm text-body-sm text-on-surface-variant">
+                  Choose a built-in design for this event.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={isSavingTemplate || !selectedEvent}
+                onClick={handleSaveTemplate}
+                className="px-4 py-2 rounded-lg bg-primary hover:bg-primary-container text-on-primary font-label-md text-label-md transition-colors cursor-pointer disabled:opacity-50"
+              >
+                {isSavingTemplate ? 'Saving...' : 'Save Template'}
+              </button>
+            </div>
+
+            {templateError && (
+              <div className="rounded-lg bg-error-container/40 border border-error/30 px-3 py-2 text-error font-body-sm text-body-sm">
+                {templateError}
+              </div>
+            )}
+            {templateSaved && (
+              <div className="rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-2 text-emerald-800 font-body-sm text-body-sm">
+                Template saved.
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-space-xl items-start">
+              <div className="flex flex-col gap-space-md">
+                <div>
+                  <span className="font-label-sm text-label-sm text-outline uppercase tracking-wider">Design</span>
+                  <div className="grid grid-cols-3 gap-2 mt-1.5">
+                    {['classic', 'modern', 'minimal'].map((id) => (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => setTemplateDraft((prev) => ({ ...prev, templateId: id }))}
+                        className={`px-3 py-2 rounded-lg border font-label-md text-label-md capitalize cursor-pointer ${
+                          templateDraft.templateId === id
+                            ? 'border-primary bg-primary/10 text-primary font-semibold'
+                            : 'border-outline-variant/30 bg-surface-container-low text-on-surface'
+                        }`}
+                      >
+                        {id}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <span className="font-label-sm text-label-sm text-outline uppercase tracking-wider">Name Position</span>
+                  <div className="grid grid-cols-3 gap-2 mt-1.5">
+                    {['upper', 'center', 'lower'].map((pos) => (
+                      <button
+                        key={pos}
+                        type="button"
+                        onClick={() => setTemplateDraft((prev) => ({ ...prev, namePosition: pos }))}
+                        className={`px-3 py-2 rounded-lg border font-label-md text-label-md capitalize cursor-pointer ${
+                          templateDraft.namePosition === pos
+                            ? 'border-primary bg-primary/10 text-primary font-semibold'
+                            : 'border-outline-variant/30 bg-surface-container-low text-on-surface'
+                        }`}
+                      >
+                        {pos}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <span className="font-label-sm text-label-sm text-outline uppercase tracking-wider">Text Colour</span>
+                  <div className="grid grid-cols-2 gap-2 mt-1.5">
+                    {['dark', 'light'].map((color) => (
+                      <button
+                        key={color}
+                        type="button"
+                        onClick={() => setTemplateDraft((prev) => ({ ...prev, textColor: color }))}
+                        className={`px-3 py-2 rounded-lg border font-label-md text-label-md capitalize cursor-pointer ${
+                          templateDraft.textColor === color
+                            ? 'border-primary bg-primary/10 text-primary font-semibold'
+                            : 'border-outline-variant/30 bg-surface-container-low text-on-surface'
+                        }`}
+                      >
+                        {color}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-outline-variant/20 p-3 bg-surface-container-low">
+                <CertificateCard
+                  template={templateDraft}
+                  volunteerName="Alex Johnson"
+                  eventName={selectedEvent?.name || 'Event Name'}
+                  date={selectedEvent?.startDate || '2026-03-15'}
+                  hours={4}
+                />
+              </div>
+            </div>
+          </div>
+        )}
 
         {!selectedEventId ? (
           <div className="bg-surface-container-lowest rounded-xl p-space-xl text-center text-on-surface-variant font-body-md text-body-md border border-outline-variant/20">

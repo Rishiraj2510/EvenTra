@@ -606,3 +606,19 @@ export async function updateMyProfile(data) {
   })
   return toUiProfile(res)
 }
+
+export async function updateCertificateTemplate(event, template) {
+  if (!event?.id) {
+    throw new Error('Event not loaded')
+  }
+  return updateEvent(event.id, {
+    ...event,
+    certificateTemplate: {
+      type: 'builtin',
+      templateId: template?.templateId || 'classic',
+      backgroundImage: '',
+      namePosition: template?.namePosition || 'center',
+      textColor: template?.textColor || 'dark',
+    },
+  })
+}
