@@ -31,7 +31,7 @@ export default function MyDutiesPage() {
       return duties.filter((d) => d.status === 'upcoming')
     }
     if (activeFilter === 'completed') {
-      return duties.filter((d) => d.status === 'completed')
+      return duties.filter((d) => d.status === 'done' || d.status === 'overdue')
     }
     return duties
   }, [duties, activeFilter])
@@ -39,14 +39,14 @@ export default function MyDutiesPage() {
   // Count metrics
   const totalCount = duties ? duties.length : 0
   const upcomingCount = duties ? duties.filter((d) => d.status === 'upcoming').length : 0
-  const completedCount = duties ? duties.filter((d) => d.status === 'completed').length : 0
+  const completedCount = duties ? duties.filter((d) => d.status === 'done' || d.status === 'overdue').length : 0
 
-  // Calculate approximate total hours logged from completed duties
+  // Calculate approximate total hours logged from done duties
   const totalHoursLogged = useMemo(() => {
     if (!duties) return 0
     let hours = 0
     duties.forEach((d) => {
-      if (d.status === 'completed') {
+      if (d.status === 'done') {
         // Calculate diff between startTime and endTime if available
         if (d.startTime && d.endTime) {
           const [sh, sm] = d.startTime.split(':').map(Number)
@@ -245,14 +245,17 @@ export default function MyDutiesPage() {
                           <span className="px-space-sm py-0.5 rounded-md font-label-sm text-label-sm bg-surface-container-high text-on-surface-variant uppercase font-semibold tracking-wider">
                             Shift Duty
                           </span>
-                          {isUpcoming ? (
-                            <span className="inline-flex items-center gap-1.5 px-space-sm py-0.5 rounded-full font-label-sm text-label-sm bg-secondary-container/60 text-secondary font-semibold border border-secondary/30">
-                              <span className="w-1.5 h-1.5 rounded-full bg-secondary animate-pulse" />
-                              Upcoming
+                          {duty.status === 'done' ? (
+                            <span className="px-space-sm py-0.5 rounded-full font-label-sm text-label-sm bg-emerald-100 text-emerald-800 font-semibold border border-emerald-300">
+                              Done
+                            </span>
+                          ) : duty.status === 'overdue' ? (
+                            <span className="px-space-sm py-0.5 rounded-full font-label-sm text-label-sm bg-error-container text-error font-semibold border border-error/30">
+                              Time limit exceeded, task not done
                             </span>
                           ) : (
-                            <span className="px-space-sm py-0.5 rounded-full font-label-sm text-label-sm bg-surface-container-high text-on-surface-variant font-medium">
-                              Completed
+                            <span className="inline-flex items-center gap-1.5 px-space-sm py-0.5 rounded-full font-label-sm text-label-sm bg-surface-container-high text-on-surface-variant font-medium">
+                              Upcoming
                             </span>
                           )}
                         </div>
@@ -282,14 +285,16 @@ export default function MyDutiesPage() {
                               {duty.startTime} – {duty.endTime}
                             </span>
                           </div>
-                          <div className="flex items-center gap-space-xs">
-                            <span className="material-symbols-outlined text-[18px] text-outline">
-                              location_on
-                            </span>
-                            <span className="font-body-sm text-body-sm text-outline">
-                              {duty.location}
-                            </span>
-                          </div>
+                          {duty.location && (
+                            <div className="flex items-center gap-space-xs">
+                              <span className="material-symbols-outlined text-[18px] text-outline">
+                                location_on
+                              </span>
+                              <span className="font-body-sm text-body-sm text-outline">
+                                {duty.location}
+                              </span>
+                            </div>
+                          )}
                         </div>
                       </div>
 

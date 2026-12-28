@@ -23,6 +23,8 @@ export default function TasksPage() {
   const [editingTask, setEditingTask] = useState(null)
   const [deleteConfirmId, setDeleteConfirmId] = useState(null)
   const [deleteError, setDeleteError] = useState('')
+  const [markingDoneId, setMarkingDoneId] = useState(null)
+  const [markDoneError, setMarkDoneError] = useState('')
 
   // Search & Filter controls
   const [searchQuery, setSearchQuery] = useState('')
@@ -74,6 +76,19 @@ export default function TasksPage() {
       })
     }
     await reload()
+  }
+
+  const handleMarkDone = async (task) => {
+    setMarkDoneError('')
+    setMarkingDoneId(task.id)
+    try {
+      await updateTask(task.id, { ...task, status: 'completed' })
+      await reload()
+    } catch (err) {
+      setMarkDoneError(err instanceof Error ? err.message : 'Failed to mark task done')
+    } finally {
+      setMarkingDoneId(null)
+    }
   }
 
   const handleDeleteTask = async (id) => {
@@ -327,14 +342,30 @@ export default function TasksPage() {
 
                           {/* Status */}
                           <td className="py-space-md px-space-lg align-top">
-                            <span className="capitalize font-label-sm text-label-sm px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant">
-                              {task.status || 'pending'}
-                            </span>
+                            {task.status === 'completed' ? (
+                              <span className="font-label-sm text-label-sm px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold">
+                                Done
+                              </span>
+                            ) : (
+                              <span className="capitalize font-label-sm text-label-sm px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant">
+                                {task.status || 'pending'}
+                              </span>
+                            )}
                           </td>
 
                           {/* Actions */}
                           <td className="py-space-md px-space-lg align-top text-right">
                             <div className="flex items-center justify-end gap-1">
+                              {task.status !== 'completed' && (
+                                <button
+                                  type="button"
+                                  disabled={markingDoneId === task.id}
+                                  onClick={() => handleMarkDone(task)}
+                                  className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-label-sm text-label-sm transition-colors cursor-pointer disabled:opacity-50"
+                                >
+                                  {markingDoneId === task.id ? 'Saving...' : 'Mark done'}
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 onClick={() => handleOpenEditModal(task)}

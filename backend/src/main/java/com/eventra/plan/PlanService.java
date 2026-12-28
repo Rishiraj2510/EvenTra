@@ -497,7 +497,9 @@ public class PlanService {
                         a.getTask().getTitle(),
                         a.getTask().getTaskDate(),
                         a.getTask().getStartTime(),
-                        a.getTask().getEndTime()
+                        a.getTask().getEndTime(),
+                        a.getTask().getStatus(),
+                        a.getTask().getLocation()
                 ))
                 .toList();
     }
