@@ -1,40 +1,26 @@
 import { useCallback } from 'react'
 import { Navigate } from 'react-router-dom'
 import { useAuth, getHomeRoute } from '../context/AuthContext'
-import { getVolunteer, getVolunteerHistory, updateVolunteer } from '../services/api'
+import { getMyProfile, updateMyProfile } from '../services/api'
 import { useFetch } from '../hooks/useFetch'
 import VolunteerProfileView from '../components/volunteers/VolunteerProfileView'
 
 export default function MyProfilePage() {
-  const { role, user } = useAuth()
-
-  // Use volunteer id linked to the logged-in user in AuthContext
-  const volunteerId = user?.volunteerId
+  const { role } = useAuth()
 
   // Data fetching callbacks
   const fetchVolunteerCallback = useCallback(() => {
-    if (!volunteerId) return Promise.resolve(null)
-    return getVolunteer(volunteerId)
-  }, [volunteerId])
-
-  const fetchHistoryCallback = useCallback(() => {
-    if (!volunteerId) return Promise.resolve({ volunteerId, averageRating: null, assignments: [] })
-    return getVolunteerHistory(volunteerId)
-  }, [volunteerId])
+    return getMyProfile()
+  }, [])
 
   const {
     data: volunteer,
-    loading: loadingVolunteer,
-    error: errorVolunteer,
+    loading: isLoading,
+    error: hasError,
     reload: reloadVolunteer,
   } = useFetch(fetchVolunteerCallback)
 
-  const {
-    data: history,
-    loading: loadingHistory,
-    error: errorHistory,
-    reload: reloadHistory,
-  } = useFetch(fetchHistoryCallback)
+  const history = { volunteerId: null, averageRating: null, assignments: [] }
 
   // Redirect non-volunteers away (volunteer only)
   if (role !== 'volunteer') {
@@ -43,17 +29,16 @@ export default function MyProfilePage() {
 
   const handleRetryAll = () => {
     reloadVolunteer()
-    reloadHistory()
   }
 
   const handleSaveProfile = async (updatedData) => {
-    await updateVolunteer(volunteerId, updatedData)
+    if (!volunteer) {
+      throw new Error('Profile not loaded')
+    }
+    await updateMyProfile({ ...volunteer, ...updatedData })
     // Reload profile data to synchronize
     await reloadVolunteer()
   }
-
-  const isLoading = loadingVolunteer || loadingHistory
-  const hasError = errorVolunteer || errorHistory
 
   // Loading state
   if (isLoading) {
@@ -79,7 +64,7 @@ export default function MyProfilePage() {
             Failed to load profile
           </h2>
           <p className="font-body-md text-body-md text-on-surface-variant mb-space-lg leading-relaxed">
-            {errorVolunteer || errorHistory || 'An unexpected error occurred while loading your profile data.'}
+            {hasError || 'An unexpected error occurred while loading your profile data.'}
           </p>
           <button
             type="button"

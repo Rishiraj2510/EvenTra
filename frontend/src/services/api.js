@@ -947,6 +947,14 @@ export async function downloadMyCertificate(eventId) {
   return realApi.downloadMyCertificate(eventId)
 }
 
+export async function getMyProfile() {
+  return realApi.getMyProfile()
+}
+
+export async function updateMyProfile(data) {
+  return realApi.updateMyProfile(data)
+}
+
 export async function getCertificates(eventId) {
   if (USE_MOCKS) {
     await new Promise((resolve) => setTimeout(resolve, 200))

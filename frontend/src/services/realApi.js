@@ -547,3 +547,62 @@ export async function downloadMyCertificate(eventId) {
   const filename = match ? match[1] : 'certificate'
   return { blob, contentType, filename }
 }
+
+function toUiYearOfStudy(year) {
+  const n = Number(year)
+  if (n === 1) return '1st Year'
+  if (n === 2) return '2nd Year'
+  if (n === 3) return '3rd Year'
+  if (n === 4) return '4th Year'
+  return ''
+}
+
+function toApiYearOfStudy(year) {
+  if (typeof year === 'number' && Number.isInteger(year) && year >= 1 && year <= 4) return year
+  const match = String(year || '').match(/\b([1-4])\b|([1-4])(?:st|nd|rd|th)/i)
+  const digit = match ? (match[1] || match[2]) : null
+  return digit ? Number(digit) : null
+}
+
+function toUiProfile(data) {
+  if (!data) return null
+  return {
+    email: data.email ?? '',
+    fullName: data.fullName ?? '',
+    phone: data.phone ?? '',
+    department: data.department ?? '',
+    yearOfStudy: toUiYearOfStudy(data.yearOfStudy),
+    skills: Array.isArray(data.skills) ? data.skills : [],
+    pastEventsCount: data.pastEventsCount ?? 0,
+    availability: Array.isArray(data.availability) ? data.availability : [],
+    maxHoursPerEvent: data.maxHoursPerEvent ?? null,
+    interests: Array.isArray(data.interests) ? data.interests : [],
+    notificationPreference: data.notificationPreference ?? '',
+  }
+}
+
+export async function getMyProfile() {
+  const data = await request('/api/me/profile')
+  return toUiProfile(data)
+}
+
+export async function updateMyProfile(data) {
+  const hours = data?.maxHoursPerEvent !== '' && data?.maxHoursPerEvent !== null && data?.maxHoursPerEvent !== undefined
+    ? Number(data.maxHoursPerEvent)
+    : NaN
+  const res = await request('/api/me/profile', {
+    method: 'PUT',
+    body: JSON.stringify({
+      fullName: data?.fullName ?? '',
+      phone: data?.phone ?? '',
+      department: data?.department ?? '',
+      yearOfStudy: toApiYearOfStudy(data?.yearOfStudy),
+      skills: Array.isArray(data?.skills) ? data.skills : [],
+      availability: Array.isArray(data?.availability) ? data.availability : [],
+      maxHoursPerEvent: Number.isFinite(hours) ? hours : null,
+      interests: Array.isArray(data?.interests) ? data.interests : [],
+      notificationPreference: data?.notificationPreference ?? '',
+    }),
+  })
+  return toUiProfile(res)
+}
