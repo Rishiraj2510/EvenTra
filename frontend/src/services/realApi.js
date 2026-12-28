@@ -480,3 +480,19 @@ export async function getMyDuties(eventId) {
     throw err
   }
 }
+
+export async function getFeedback(eventId) {
+  if (!eventId) return []
+  const data = await request(`/api/events/${encodeURIComponent(eventId)}/feedback`)
+  return Array.isArray(data) ? data : []
+}
+
+export async function saveFeedback(eventId, assignmentId, { rating, comment }) {
+  return request(`/api/events/${encodeURIComponent(eventId)}/feedback/${encodeURIComponent(assignmentId)}`, {
+    method: 'PUT',
+    body: JSON.stringify({
+      rating: Number(rating),
+      comment: comment ?? '',
+    }),
+  })
+}
