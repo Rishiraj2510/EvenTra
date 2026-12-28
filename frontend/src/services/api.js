@@ -943,6 +943,10 @@ export async function uploadCertificate(eventId, volunteerId, file) {
   return realApi.uploadCertificate(eventId, volunteerId, file)
 }
 
+export async function downloadMyCertificate(eventId) {
+  return realApi.downloadMyCertificate(eventId)
+}
+
 export async function getCertificates(eventId) {
   if (USE_MOCKS) {
     await new Promise((resolve) => setTimeout(resolve, 200))

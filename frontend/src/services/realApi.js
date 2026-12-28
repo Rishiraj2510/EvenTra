@@ -510,3 +510,40 @@ export async function uploadCertificate(eventId, volunteerId, file) {
     body: formData,
   })
 }
+
+export async function downloadMyCertificate(eventId) {
+  if (!eventId) return null
+  const res = await fetch(`/api/events/${encodeURIComponent(eventId)}/certificates/mine`, {
+    method: 'GET',
+    credentials: 'include',
+    headers: {
+      'X-Requested-With': 'EvenTra',
+    },
+  })
+
+  if (res.status === 404) {
+    return null
+  }
+
+  if (!res.ok) {
+    let message = 'Failed to download certificate'
+    try {
+      const data = await res.json()
+      if (data && typeof data.error === 'string' && data.error.trim().length > 0) {
+        message = data.error.trim()
+      }
+    } catch {
+      // ignore parse errors
+    }
+    const err = new Error(message)
+    err.status = res.status
+    throw err
+  }
+
+  const blob = await res.blob()
+  const contentType = res.headers.get('Content-Type') || blob.type || 'application/octet-stream'
+  const disposition = res.headers.get('Content-Disposition') || ''
+  const match = disposition.match(/filename="?([^";]+)"?/i)
+  const filename = match ? match[1] : 'certificate'
+  return { blob, contentType, filename }
+}
