@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { DEPARTMENTS } from '../../constants/departments'
 import { Link } from 'react-router-dom'
 import { APP_NAME } from '../../config'
 import StarRating from '../common/StarRating'
@@ -34,11 +35,17 @@ export default function VolunteerProfileView({
   const [isEditing, setIsEditing] = useState(false)
   const [formData, setFormData] = useState({
     phone: volunteer?.phone || '',
-    maxHoursPerEvent: volunteer?.maxHoursPerEvent || 8,
+    department: volunteer?.department || '',
+    yearOfStudy: volunteer?.yearOfStudy || '',
+    notificationPreference: volunteer?.notificationPreference || '',
+    skills: volunteer?.skills ? JSON.parse(JSON.stringify(volunteer.skills)) : [],
+    maxHoursPerEvent: volunteer?.maxHoursPerEvent ?? '',
     availability: volunteer?.availability ? JSON.parse(JSON.stringify(volunteer.availability)) : [],
     interests: volunteer?.interests ? [...volunteer.interests] : [],
   })
   const [newInterestInput, setNewInterestInput] = useState('')
+  const [newSkillName, setNewSkillName] = useState('')
+  const [newSkillLevel, setNewSkillLevel] = useState('Beginner')
   const [formErrors, setFormErrors] = useState({})
   const [isSaving, setIsSaving] = useState(false)
   const [saveSuccess, setSaveSuccess] = useState(false)
@@ -47,11 +54,17 @@ export default function VolunteerProfileView({
   const handleStartEdit = () => {
     setFormData({
       phone: volunteer?.phone || '',
-      maxHoursPerEvent: volunteer?.maxHoursPerEvent || 8,
+      department: volunteer?.department || '',
+      yearOfStudy: volunteer?.yearOfStudy || '',
+      notificationPreference: volunteer?.notificationPreference || '',
+      skills: volunteer?.skills ? JSON.parse(JSON.stringify(volunteer.skills)) : [],
+      maxHoursPerEvent: volunteer?.maxHoursPerEvent ?? '',
       availability: volunteer?.availability ? JSON.parse(JSON.stringify(volunteer.availability)) : [],
       interests: volunteer?.interests ? [...volunteer.interests] : [],
     })
     setNewInterestInput('')
+    setNewSkillName('')
+    setNewSkillLevel('Beginner')
     setFormErrors({})
     setIsEditing(true)
   }
@@ -122,9 +135,17 @@ export default function VolunteerProfileView({
       errors.phone = 'Phone number is required.'
     }
 
+    if (!formData.department || !formData.department.trim()) {
+      errors.department = 'Department is required.'
+    }
+
+    if (!formData.yearOfStudy) {
+      errors.yearOfStudy = 'Year of study is required.'
+    }
+
     // 2. Max hours validation: at least 1
     const hoursNum = Number(formData.maxHoursPerEvent)
-    if (isNaN(hoursNum) || hoursNum < 1) {
+    if (!formData.maxHoursPerEvent || isNaN(hoursNum) || hoursNum < 1) {
       errors.maxHoursPerEvent = 'Max hours per event must be at least 1.'
     }
 
@@ -144,10 +165,15 @@ export default function VolunteerProfileView({
     try {
       if (onSave) {
         await onSave({
+          fullName: volunteer?.fullName || '',
           phone: formData.phone.trim(),
-          maxHoursPerEvent: Math.round(hoursNum),
+          department: formData.department.trim(),
+          yearOfStudy: formData.yearOfStudy,
+          skills: formData.skills,
           availability: formData.availability,
+          maxHoursPerEvent: Math.round(hoursNum),
           interests: formData.interests,
+          notificationPreference: formData.notificationPreference || 'email',
         })
       }
       setIsSaving(false)
@@ -291,18 +317,64 @@ export default function VolunteerProfileView({
                   </span>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-x-space-md gap-y-1 text-on-surface-variant font-body-md text-body-md">
-                  <span className="flex items-center gap-1">
-                    <span className="material-symbols-outlined text-[18px] text-outline">school</span>
-                    <span>{volunteer.department}</span>
-                  </span>
-                  {volunteer.yearOfStudy && (
-                    <>
-                      <span className="w-1 h-1 rounded-full bg-outline-variant" />
-                      <span>{volunteer.yearOfStudy}</span>
-                    </>
-                  )}
-                </div>
+                {isEditing ? (
+                  <div className="flex flex-wrap items-center gap-2 mt-1">
+                    <div className="flex flex-col">
+                      <select
+                        value={formData.department}
+                        onChange={(e) => setFormData((prev) => ({ ...prev, department: e.target.value }))}
+                        className="px-2.5 py-1 rounded-lg bg-surface-container-low border border-outline-variant/40 text-on-surface text-label-md focus:outline-none focus:ring-1 focus:ring-primary"
+                      >
+                        <option value="">Select department</option>
+                        {DEPARTMENTS.map((d) => (
+                          <option key={d} value={d}>{d}</option>
+                        ))}
+                        {formData.department && !DEPARTMENTS.includes(formData.department) && (
+                          <option value={formData.department}>{formData.department}</option>
+                        )}
+                      </select>
+                      {formErrors.department && (
+                        <span className="text-error text-[11px] mt-0.5">{formErrors.department}</span>
+                      )}
+                    </div>
+                    <div className="flex flex-col">
+                      <select
+                        value={formData.yearOfStudy}
+                        onChange={(e) => setFormData((prev) => ({ ...prev, yearOfStudy: e.target.value }))}
+                        className="px-2.5 py-1 rounded-lg bg-surface-container-low border border-outline-variant/40 text-on-surface text-label-md focus:outline-none focus:ring-1 focus:ring-primary"
+                      >
+                        <option value="">Select year</option>
+                        <option value="1st Year">1st Year</option>
+                        <option value="2nd Year">2nd Year</option>
+                        <option value="3rd Year">3rd Year</option>
+                        <option value="4th Year">4th Year</option>
+                      </select>
+                      {formErrors.yearOfStudy && (
+                        <span className="text-error text-[11px] mt-0.5">{formErrors.yearOfStudy}</span>
+                      )}
+                    </div>
+                    <select
+                      value={formData.notificationPreference}
+                      onChange={(e) => setFormData((prev) => ({ ...prev, notificationPreference: e.target.value }))}
+                      className="px-2.5 py-1 rounded-lg bg-surface-container-low border border-outline-variant/40 text-on-surface text-label-md focus:outline-none focus:ring-1 focus:ring-primary"
+                    >
+                      <option value="">Notification...</option>
+                      <option value="email">Email</option>
+                      <option value="whatsapp">WhatsApp</option>
+                    </select>
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap items-center gap-x-space-md gap-y-1 text-on-surface-variant font-body-md text-body-md">
+                    <span className="flex items-center gap-1">
+                      <span className="material-symbols-outlined text-[18px] text-outline">school</span>
+                      <span>{volunteer.department || '--'}</span>
+                    </span>
+                    <span className="w-1 h-1 rounded-full bg-outline-variant" />
+                    <span>{volunteer.yearOfStudy || '--'}</span>
+                    <span className="w-1 h-1 rounded-full bg-outline-variant" />
+                    <span>{volunteer.notificationPreference === 'whatsapp' ? 'WhatsApp' : volunteer.notificationPreference === 'email' ? 'Email' : '--'}</span>
+                  </div>
+                )}
               </div>
             </div>
 
